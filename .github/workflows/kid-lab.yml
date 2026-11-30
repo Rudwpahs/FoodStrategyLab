@@ -1,0 +1,51 @@
+name: Kid lab (AI scene test)
+
+# 시험용: 지어낸 시골 아이들 실사풍 장면을 공개 모델로 만든다 (tools/kid-lab/kidlab.py).
+# 단계: download(모델 내려받기, CPU) → images(첫 장면 후보, L40S) → video(클립 이어 만들기, H100).
+# Modal 무료 크레딧 안에서만 쓴다 (워크스페이스 지출 한도 $0). 결과는 이 작업의 Artifacts로 받는다.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: 'download | images | video'
+        required: true
+        default: 'images'
+      start:
+        description: 'video 단계의 첫 장면 그림 이름 (예: opening_2.png)'
+        required: false
+        default: 'opening_0.png'
+      clips:
+        description: 'video 단계 클립 수 (5초씩)'
+        required: false
+        default: '4'
+
+concurrency:
+  group: kid-lab
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      STAGE: ${{ github.event.inputs.stage }}
+      START: ${{ github.event.inputs.start }}
+      CLIPS: ${{ github.event.inputs.clips }}
+      KIDLAB_OUT: kidlab-out
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q modal==1.6.4
+      - name: 실행
+        run: modal run tools/kid-lab/kidlab.py --stage "$STAGE" --start "${START:-opening_0.png}" --clips "${CLIPS:-4}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kidlab-${{ github.event.inputs.stage }}-${{ github.run_id }}
+          path: kidlab-out
+          if-no-files-found: ignore

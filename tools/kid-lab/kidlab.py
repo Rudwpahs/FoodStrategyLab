@@ -1,0 +1,191 @@
+"""시골 아이들 실사풍 장면 시험 (Modal, 공개 모델만).
+
+- 첫 장면 그림: Z-Image Turbo (Apache 2.0)
+- 영상: Wan 2.2 I2V A14B (Apache 2.0) + 4단계 고속 LoRA (Apache 2.0)
+- 같은 아이 유지: 앞 클립의 마지막 장면을 다음 클립의 첫 장면으로 이어 붙인다.
+
+실사 아이는 모두 지어낸 인물이다. 실제 아이 사진은 입력으로 쓰지 않는다.
+레시피 정보(재료·분량·순서)는 여기서 만들지 않는다. 우리 레시피 카드로만 넣는다.
+
+실행 (GitHub Actions의 kid-lab 작업이 부른다):
+  modal run tools/kid-lab/kidlab.py --stage download
+  modal run tools/kid-lab/kidlab.py --stage images
+  modal run tools/kid-lab/kidlab.py --stage video --start <그림 파일 이름>
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from pathlib import Path
+
+import modal
+
+app = modal.App("matlab-kidlab")
+models = modal.Volume.from_name("kidlab-models", create_if_missing=True, version=2)
+outputs = modal.Volume.from_name("kidlab-outputs", create_if_missing=True, version=2)
+MODELS = "/models"
+OUT = "/out"
+
+IMAGE_MODEL = "Tongyi-MAI/Z-Image-Turbo"
+VIDEO_MODEL = "Wan-AI/Wan2.2-I2V-A14B-Diffusers"
+LORA_REPO = "lightx2v/Wan2.2-Lightning"
+LORA_DIR = "Wan2.2-I2V-A14B-4steps-lora-rank64-Seko-V1"
+
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("ffmpeg")
+    .pip_install(
+        "torch==2.8.0",
+        "diffusers==0.43.0",
+        "transformers>=4.51",
+        "accelerate",
+        "peft",
+        "sentencepiece",
+        "ftfy",
+        "imageio[ffmpeg]",
+        "huggingface_hub[hf_transfer]",
+        "safetensors",
+        "pillow",
+    )
+    .env({"HF_HUB_ENABLE_HF_TRANSFER": "1", "HF_HOME": f"{MODELS}/hf"})
+)
+
+# 지어낸 아이 둘 (다른 계정 캐릭터를 따라 하지 않는다)
+CAST = (
+    "two adorable Korean siblings: a 4-year-old girl with a short black bob haircut and straight bangs, round cheeks, "
+    "wearing a mustard-yellow knit cardigan over a white shirt; and her 6-year-old brother with very short black hair, "
+    "wearing a navy padded vest over a grey sweatshirt"
+)
+OPENING = (
+    "Photorealistic vertical photo, natural soft winter morning light. In the courtyard of a traditional Korean hanok "
+    "house in the countryside, " + CAST + ". The little girl sits on a low wooden platform (pyeongsang) next to a "
+    "wide shallow aluminum basin of clear water with a fresh bunch of green spinach floating in it; she holds a tiny "
+    "pink towel and gently dabs the spinach as if giving it a bath, very serious face. Her brother stands a few steps "
+    "behind, just arriving. Clay roof tiles, earthen walls, a few dried persimmons hanging, 35mm lens, shallow depth "
+    "of field, candid documentary style, sharp faces, high detail."
+)
+CLIPS = [
+    "The little girl gently pats the spinach in the basin with the tiny towel, humming, swaying her head happily like "
+    "she is bathing a baby doll. Natural motion, static camera.",
+    "The brother walks in quickly, looks into the basin, gasps with wide eyes and shakes his head, pointing at the "
+    "spinach. The girl looks up at him, puzzled. Natural motion, static camera.",
+    "The brother quickly lifts the spinach out of the basin with both hands and plunges it into a small bucket of cold "
+    "water beside the platform, splashing a little. The girl watches with her mouth open. Natural motion.",
+    "Both children lean over the bucket and peek at the bright green spinach, then the girl claps her hands and "
+    "giggles, the brother grins proudly. Natural motion, gentle slow push-in.",
+]
+NEGATIVE = (
+    "cartoon, anime, 3d render, illustration, painting, deformed hands, extra fingers, fused fingers, extra limbs, "
+    "distorted face, asymmetric eyes, blurry face, text, subtitles, watermark, logo, steam, fire, knife, injury, "
+    "crying, static frame, low quality, jpeg artifacts"
+)
+W, H = 720, 1280
+
+
+@app.function(image=image, volumes={MODELS: models}, timeout=3600, cpu=4, memory=16384)
+def download() -> str:
+    from huggingface_hub import snapshot_download
+
+    t = time.time()
+    snapshot_download(IMAGE_MODEL)
+    snapshot_download(VIDEO_MODEL)
+    try:
+        snapshot_download(LORA_REPO, allow_patterns=[f"{LORA_DIR}/*"])
+    except Exception as e:  # noqa: BLE001 — 저장소 구조가 바뀌었으면 목록을 보여 준다
+        from huggingface_hub import list_repo_files
+
+        print("LoRA 내려받기 실패:", e)
+        print("\n".join(list_repo_files(LORA_REPO)[:200]))
+        raise
+    models.commit()
+    return f"download {time.time() - t:.0f}s"
+
+
+@app.function(image=image, gpu="L40S", volumes={MODELS: models, OUT: outputs}, timeout=1200)
+def images(count: int = 6) -> list[str]:
+    import torch
+    from diffusers import ZImagePipeline
+
+    t0 = time.time()
+    pipe = ZImagePipeline.from_pretrained(IMAGE_MODEL, torch_dtype=torch.bfloat16).to("cuda")
+    load = time.time() - t0
+    names = []
+    for seed in range(count):
+        t = time.time()
+        img = pipe(
+            OPENING, height=H, width=W, num_inference_steps=9, guidance_scale=0.0,
+            generator=torch.Generator("cuda").manual_seed(1000 + seed),
+        ).images[0]
+        name = f"opening_{seed}.png"
+        img.save(f"{OUT}/{name}")
+        names.append(name)
+        print(f"{name} {time.time() - t:.1f}s")
+    outputs.commit()
+    print(json.dumps({"load_s": round(load), "total_s": round(time.time() - t0)}))
+    return names
+
+
+@app.function(image=image, gpu="H100", volumes={MODELS: models, OUT: outputs}, timeout=2400, memory=98304)
+def video(start: str, clips: int = 4, steps: int = 4) -> list[str]:
+    import torch
+    from diffusers import WanImageToVideoPipeline
+    from diffusers.utils import export_to_video
+    from PIL import Image
+
+    t0 = time.time()
+    pipe = WanImageToVideoPipeline.from_pretrained(VIDEO_MODEL, torch_dtype=torch.bfloat16)
+    from huggingface_hub import hf_hub_download
+
+    high = hf_hub_download(LORA_REPO, f"{LORA_DIR}/high_noise_model.safetensors")
+    low = hf_hub_download(LORA_REPO, f"{LORA_DIR}/low_noise_model.safetensors")
+    pipe.load_lora_weights(high, adapter_name="fast")
+    pipe.load_lora_weights(low, adapter_name="fast_2", load_into_transformer_2=True)
+    pipe.set_adapters(["fast", "fast_2"], adapter_weights=[1.0, 1.0])
+    pipe.enable_model_cpu_offload()  # 두 전문가 모델(각 14B)을 번갈아 GPU에 올린다
+    load = time.time() - t0
+    print(f"load {load:.0f}s")
+
+    frame = Image.open(f"{OUT}/{start}").convert("RGB").resize((W, H))
+    names, stats, all_frames = [], [], []
+    for i, prompt in enumerate(CLIPS[:clips]):
+        t = time.time()
+        out = pipe(
+            image=frame, prompt=f"{CAST}. {prompt} Photorealistic, hanok courtyard, winter morning.",
+            negative_prompt=NEGATIVE, height=H, width=W, num_frames=81,
+            num_inference_steps=steps, guidance_scale=1.0, guidance_scale_2=1.0,
+            generator=torch.Generator("cuda").manual_seed(7 + i),
+        ).frames[0]
+        name = f"clip_{i + 1}.mp4"
+        export_to_video(out, f"{OUT}/{name}", fps=16)
+        names.append(name)
+        all_frames.extend(out if i == 0 else out[1:])
+        last = out[-1]
+        frame = last if isinstance(last, Image.Image) else Image.fromarray((last * 255).clip(0, 255).astype("uint8"))
+        stats.append(round(time.time() - t, 1))
+        print(f"{name} {stats[-1]}s")
+        outputs.commit()
+    export_to_video(all_frames, f"{OUT}/story.mp4", fps=16)
+    names.append("story.mp4")
+    outputs.commit()
+    print(json.dumps({"load_s": round(load), "clip_s": stats, "total_s": round(time.time() - t0)}))
+    return names
+
+
+@app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
+def fetch(names: list[str]) -> dict[str, bytes]:
+    return {n: Path(f"{OUT}/{n}").read_bytes() for n in names}
+
+
+@app.local_entrypoint()
+def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, count: int = 6):
+    out = Path(os.environ.get("KIDLAB_OUT", "kidlab-out"))
+    out.mkdir(parents=True, exist_ok=True)
+    if stage == "download":
+        print(download.remote())
+        return
+    names = images.remote(count) if stage == "images" else video.remote(start, clips)
+    for n, b in fetch.remote(names).items():
+        (out / n).write_bytes(b)
+        print("saved", out / n, len(b))
