@@ -173,6 +173,99 @@ def video(start: str, clips: int = 4, steps: int = 4) -> list[str]:
     return names
 
 
+# 더 귀엽게 (사용자 요청 2026-12-01): 더 어린 나이, 동그란 얼굴, 큰 눈, 볼살. 다른 계정 캐릭터 생김새는 따라 하지 않는다.
+CUTE_FACE = (
+    "extremely cute baby-faced features: big round sparkling dark eyes, chubby rosy cheeks, tiny button nose, "
+    "soft smooth skin, small rosebud lips"
+)
+CUTE_CASTS = [
+    "two adorable Korean siblings: a 3-year-old toddler girl with short black hair and a tiny red hair clip, wearing a "
+    "pastel pink quilted padded jacket; and her 5-year-old brother with a round mushroom haircut, wearing a mustard "
+    "knit vest over a cream sweater; both with " + CUTE_FACE,
+    "two adorable Korean siblings: a 3-year-old chubby toddler girl wearing a cream knitted bonnet with ear flaps and "
+    "a little red padded vest; and her 5-year-old brother wearing a navy pompom beanie and a green quilted jacket; "
+    "both with " + CUTE_FACE,
+    "two adorable Korean siblings: a 3-year-old toddler girl with two tiny pigtails, wearing a lavender fleece jacket; "
+    "and her 5-year-old brother with short soft hair and round cheeks, wearing a brown corduroy padded jacket; both "
+    "with " + CUTE_FACE,
+]
+CUTE_SCENE = (
+    "Photorealistic vertical photo, warm soft winter morning light. In the courtyard of a traditional Korean hanok "
+    "house in the countryside, {cast}. The little girl kneels on a low wooden platform next to a wide shallow aluminum "
+    "basin of clear water with a bunch of fresh green spinach in it; she holds a tiny pink towel and gently pats the "
+    "spinach as if giving it a bath, lips pursed in concentration. Her brother stands right behind her, curious. "
+    "Clay roof tiles, earthen walls, dried persimmons hanging, 50mm lens, shallow depth of field, candid family "
+    "photo, faces in sharp focus, high detail, heartwarming."
+)
+
+# 아이 목소리 후보 (VoxCPM2 목소리 설계: 녹음 없이 글 설명으로 만든다). 고른 결과는 나중에 기준 녹음으로 고정한다.
+GIRL_VOICES = [
+    "a cute 3-year-old Korean toddler girl, very high-pitched, soft, slightly lisping baby voice, cheerful",
+    "a sweet 4-year-old Korean little girl, bright and bubbly, high voice, playful sing-song tone",
+    "a shy little Korean girl about 4 years old, tiny gentle high voice, speaks slowly and adorably",
+]
+BOY_VOICES = [
+    "a 5-year-old Korean little boy, high childish voice, energetic and serious like a little big brother",
+    "a 6-year-old Korean boy, clear young child voice, excited and a bit bossy, fast speech",
+    "a cute 5-year-old Korean boy, soft high voice, earnest and surprised",
+]
+GIRL_LINES = ["시금치야, 목욕하자~ 뽀득뽀득.", "우와, 초록색 됐다!"]
+BOY_LINES = ["안 돼! 시금치는 목욕 오래 하면 기운 빠진대!", "찬물에 퐁당!"]
+
+voice_image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("ffmpeg")
+    .pip_install("torch==2.8.0", "torchaudio==2.8.0", "voxcpm>=2.0.3", "soundfile", "huggingface_hub[hf_transfer]")
+    .env({"HF_HUB_ENABLE_HF_TRANSFER": "1", "HF_HOME": f"{MODELS}/hf"})
+)
+
+
+@app.function(image=image, gpu="L40S", volumes={MODELS: models, OUT: outputs}, timeout=1200)
+def cute_images(per_cast: int = 3) -> list[str]:
+    import torch
+    from diffusers import ZImagePipeline
+
+    pipe = ZImagePipeline.from_pretrained(IMAGE_MODEL, torch_dtype=torch.bfloat16).to("cuda")
+    names = []
+    for c, cast in enumerate(CUTE_CASTS):
+        for k in range(per_cast):
+            img = pipe(
+                CUTE_SCENE.format(cast=cast), height=H, width=W, num_inference_steps=9, guidance_scale=0.0,
+                generator=torch.Generator("cuda").manual_seed(2000 + c * 10 + k),
+            ).images[0]
+            name = f"cute_{c}_{k}.png"
+            img.save(f"{OUT}/{name}")
+            names.append(name)
+    outputs.commit()
+    return names
+
+
+@app.function(image=voice_image, gpu="L4", volumes={MODELS: models, OUT: outputs}, timeout=1800)
+def voices(takes: int = 1) -> list[str]:
+    import soundfile as sf
+    from voxcpm import VoxCPM
+
+    t0 = time.time()
+    model = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
+    print(f"voice load {time.time() - t0:.0f}s")
+    names = []
+    for who, descs, lines in (("girl", GIRL_VOICES, GIRL_LINES), ("boy", BOY_VOICES, BOY_LINES)):
+        for v, desc in enumerate(descs):
+            for li, line in enumerate(lines):
+                for take in range(takes):
+                    t = time.time()
+                    wav = model.generate(
+                        text=f"({desc}){line}", cfg_value=2.0, inference_timesteps=10,
+                        max_len=min(4096, max(256, len(line) * 6)),
+                    )
+                    name = f"voice_{who}{v}_line{li + 1}_t{take}.wav"
+                    sf.write(f"{OUT}/{name}", wav, model.tts_model.sample_rate)
+                    names.append(name)
+                    print(f"{name} {time.time() - t:.1f}s")
+    outputs.commit()
+    return names
+
+
 @app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
 def fetch(names: list[str]) -> dict[str, bytes]:
     return {n: Path(f"{OUT}/{n}").read_bytes() for n in names}
@@ -185,7 +278,13 @@ def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, co
     if stage == "download":
         print(download.remote())
         return
-    names = images.remote(count) if stage == "images" else video.remote(start, clips)
+    if stage == "round2":
+        a, b = cute_images.spawn(), voices.spawn()
+        names = a.get() + b.get()
+    elif stage == "images":
+        names = images.remote(count)
+    else:
+        names = video.remote(start, clips)
     for n, b in fetch.remote(names).items():
         (out / n).write_bytes(b)
         print("saved", out / n, len(b))

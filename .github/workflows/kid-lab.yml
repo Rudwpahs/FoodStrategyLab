@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: 'download | images | video'
+        description: 'download | images | round2 | video'
         required: true
         default: 'images'
       start:
