@@ -1,0 +1,31 @@
+name: Modal usage
+
+# 진단용: Modal 클라우드를 이번 달·지난달에 얼마나 썼는지 보여 준다 (버튼으로 실행).
+# 무료 크레딧(Starter 월 $30)을 목소리 서버·웹 서버가 얼마나 쓰는지 보고, 남는 만큼을 다른 일(영상 생성 시험 등)에 쓸지 정할 때 본다.
+# 금액과 자원 종류(CPU·메모리·GPU 종류)만 찍는다. 비밀값은 찍지 않는다.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  usage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q modal==1.6.4
+      - name: 이번 달 요약
+        run: modal billing summary --for "this month" || true
+      - name: 이번 달 자원별 (하루 단위)
+        run: modal billing report --for "this month" --resolution d --show-resources || true
+      - name: 지난달 요약
+        run: modal billing summary --for "last month" || true
+      - name: 지난달 자원별
+        run: modal billing report --for "last month" --show-resources || true
+      - name: 요금표 (GPU 시간당)
+        run: modal billing rates || true
