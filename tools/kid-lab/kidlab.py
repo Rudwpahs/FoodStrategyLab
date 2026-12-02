@@ -381,10 +381,12 @@ STORIES = {
             "to open a door, very serious. Static camera.",
             "The brother giggles, shakes his head, and points at the glass bowl of ice water. The girl looks at him, "
             "curious. Static camera.",
-            "The brother gently puts the eggs into the glass bowl of ice water, then peels one egg slowly under the "
-            "water with his fingers, the shell coming off easily. The girl leans in, watching. Static camera.",
-            "The brother holds up a smooth, perfectly peeled shiny white egg, and the girl gasps with delight and "
-            "claps her hands. Gentle slow push-in.",
+            "The brother holds one whole hard-boiled egg under the ice water in the glass bowl and slowly peels off "
+            "small pieces of white eggshell with his fingers; the egg stays whole and solid, smooth white boiled egg "
+            "white showing, nothing spills, no yolk, the water stays clear. The girl leans in, watching. Static camera.",
+            "The brother lifts out a whole, smooth, perfectly peeled shiny white hard-boiled egg and holds it up "
+            "between his fingers; the egg is intact and solid, no yolk visible. The girl gasps with delight and claps "
+            "her hands. Gentle slow push-in.",
         ],
         "lines": [("girl", "똑똑, 달걀아. 문 열어 줘."), ("boy", "얼음물에 들어가면 옷을 잘 벗는대!"),
                   ("boy", "물속에서 살살~"), ("girl", "우와, 쏙 벗겨졌다!")],
@@ -485,6 +487,45 @@ def story_lines(ids: list[str], takes: int = 4) -> list[str]:
     return names
 
 
+@app.function(image=image, gpu="H100", volumes={MODELS: models, OUT: outputs}, timeout=3600, memory=98304)
+def story_redo(sid: str, clips: list[int], from_video: str, takes: int = 3, steps: int = 4) -> list[str]:
+    """어색한 컷만 다시: from_video의 마지막 장면에서 이어 clips(1부터)를 takes판씩 다시 만든다."""
+    import imageio.v3 as iio
+    import torch
+    from diffusers import WanImageToVideoPipeline
+    from diffusers.utils import export_to_video
+    from huggingface_hub import hf_hub_download
+    from PIL import Image
+
+    pipe = WanImageToVideoPipeline.from_pretrained(VIDEO_MODEL, torch_dtype=torch.bfloat16)
+    pipe.load_lora_weights(hf_hub_download(LORA_REPO, f"{LORA_DIR}/high_noise_model.safetensors"), adapter_name="fast")
+    pipe.load_lora_weights(hf_hub_download(LORA_REPO, f"{LORA_DIR}/low_noise_model.safetensors"),
+                           adapter_name="fast_2", load_into_transformer_2=True)
+    pipe.set_adapters(["fast", "fast_2"], adapter_weights=[1.0, 1.0])
+    pipe.enable_model_cpu_offload()
+    frames = iio.imread(f"{OUT}/{from_video}")
+    frame = Image.fromarray(frames[-1]).convert("RGB").resize((W, H))
+    cast = NATURAL_CASTS[SERIES_CAST]
+    names = []
+    for i in clips:
+        first = None
+        for take in range(takes):
+            out = pipe(
+                image=frame, prompt=f"{cast}. {STORIES[sid]['clips'][i - 1]} Photorealistic, hanok, winter daylight.",
+                negative_prompt=NEGATIVE + ", duplicate, ghosting, double image, morphing, broken egg, raw egg, yolk",
+                height=H, width=W, num_frames=81, num_inference_steps=steps, guidance_scale=1.0, guidance_scale_2=1.0,
+                generator=torch.Generator("cuda").manual_seed(500 + i * 13 + take * 101),
+            ).frames[0]
+            name = f"{sid}_clip{i}_r{take}.mp4"
+            export_to_video(out, f"{OUT}/{name}", fps=16)
+            names.append(name)
+            first = out if take == 0 else first
+            outputs.commit()
+        last = first[-1]
+        frame = last if isinstance(last, Image.Image) else Image.fromarray((last * 255).clip(0, 255).astype("uint8"))
+    return names
+
+
 @app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
 def fetch(names: list[str]) -> dict[str, bytes]:
     return {n: Path(f"{OUT}/{n}").read_bytes() for n in names}
@@ -506,6 +547,9 @@ def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, co
         chosen = dict(p.split(":") for p in picks.split(",") if p)
         a, b = story_videos.spawn(chosen), story_lines.spawn(list(chosen))
         names = b.get() + a.get()
+    elif stage == "redo":
+        sid, idx, src = picks.split(":")
+        names = story_redo.remote(sid, [int(x) for x in idx.split("+")], src)
     elif stage == "round3":
         a, b = cute_images.spawn(4, True), story_voices.spawn()
         names = a.get() + b.get()
