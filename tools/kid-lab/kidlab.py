@@ -212,6 +212,36 @@ BOY_VOICES = [
 GIRL_LINES = ["시금치야, 목욕하자~ 뽀득뽀득.", "우와, 초록색 됐다!"]
 BOY_LINES = ["안 돼! 시금치는 목욕 오래 하면 기운 빠진대!", "찬물에 퐁당!"]
 
+# 자연스럽게 (사용자 피드백 2026-12-02: "무섭게 생겼어, 볼이 이상해"): 볼 홍조·볼살 과장·입 내밀기를 빼고
+# 실제 가족사진 같은 자연스러운 얼굴과 밝은 미소로.
+NATURAL_FACE = (
+    "naturally cute and sweet faces like a real child in a family snapshot: bright friendly eyes, gentle happy smile, "
+    "natural healthy skin tone with no blush and no makeup, natural face proportions, soft natural hair"
+)
+NATURAL_CASTS = [c.replace(CUTE_FACE, NATURAL_FACE).replace("chubby toddler", "toddler").replace(" and round cheeks", "")
+                 for c in CUTE_CASTS]
+NATURAL_SCENE = (
+    "Realistic candid family photo, vertical, soft natural winter morning daylight, true-to-life colors. In the "
+    "courtyard of a traditional Korean hanok house in the countryside, {cast}. The little girl kneels on a low wooden "
+    "platform next to a wide shallow aluminum basin of clear water with a bunch of fresh green spinach in it; she holds "
+    "a tiny pink towel and gently pats the spinach as if giving it a bath, smiling sweetly. Her brother stands right "
+    "behind her, looking at the basin with a curious smile. Clay roof tiles, earthen walls, dried persimmons hanging, "
+    "medium shot, 50mm lens, natural depth of field, unretouched photo, high detail."
+)
+
+# 고른 목소리 (사용자 선택 2026-12-02: 동생 B, 오빠 B). 같은 목소리를 유지하려고 평서문 기준 문장을 한 번 만든 뒤
+# 그 녹음을 기준으로 모든 대사를 만든다 (원칙 5: 기준 녹음 문장은 평서문으로 끝난다).
+CHOSEN = {
+    "girl": (GIRL_VOICES[1], "나는 오늘 오빠랑 마당에서 놀았어요. 아주 재미있었어요."),
+    "boy": (BOY_VOICES[1], "나는 동생이랑 마당에서 시금치를 씻었어요. 내가 오빠니까 잘 알아요."),
+}
+STORY_LINES = [
+    ("girl", "시금치, 목욕하자~ 뽀득뽀득."),
+    ("boy", "안 돼! 시금치는 목욕 오래 하면 기운 빠진대!"),
+    ("boy", "찬물에 퐁당!"),
+    ("girl", "우와, 초록색 됐다!"),
+]
+
 voice_image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("ffmpeg")
@@ -221,19 +251,20 @@ voice_image = (
 
 
 @app.function(image=image, gpu="L40S", volumes={MODELS: models, OUT: outputs}, timeout=1200)
-def cute_images(per_cast: int = 3) -> list[str]:
+def cute_images(per_cast: int = 3, natural: bool = False) -> list[str]:
     import torch
     from diffusers import ZImagePipeline
 
     pipe = ZImagePipeline.from_pretrained(IMAGE_MODEL, torch_dtype=torch.bfloat16).to("cuda")
     names = []
-    for c, cast in enumerate(CUTE_CASTS):
+    casts, scene, prefix = (NATURAL_CASTS, NATURAL_SCENE, "nat") if natural else (CUTE_CASTS, CUTE_SCENE, "cute")
+    for c, cast in enumerate(casts):
         for k in range(per_cast):
             img = pipe(
-                CUTE_SCENE.format(cast=cast), height=H, width=W, num_inference_steps=9, guidance_scale=0.0,
+                scene.format(cast=cast), height=H, width=W, num_inference_steps=9, guidance_scale=0.0,
                 generator=torch.Generator("cuda").manual_seed(2000 + c * 10 + k),
             ).images[0]
-            name = f"cute_{c}_{k}.png"
+            name = f"{prefix}_{c}_{k}.png"
             img.save(f"{OUT}/{name}")
             names.append(name)
     outputs.commit()
@@ -266,6 +297,34 @@ def voices(takes: int = 1) -> list[str]:
     return names
 
 
+@app.function(image=voice_image, gpu="L4", volumes={MODELS: models, OUT: outputs}, timeout=1800)
+def story_voices(takes: int = 2) -> list[str]:
+    import soundfile as sf
+    from voxcpm import VoxCPM
+
+    model = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
+    sr = model.tts_model.sample_rate
+    names = []
+    refs = {}
+    for who, (desc, sentence) in CHOSEN.items():
+        wav = model.generate(text=f"({desc}){sentence}", cfg_value=2.0, inference_timesteps=10, max_len=512)
+        refs[who] = f"{OUT}/ref_{who}.wav"
+        sf.write(refs[who], wav, sr)
+        names.append(f"ref_{who}.wav")
+    for i, (who, line) in enumerate(STORY_LINES):
+        for take in range(takes):
+            wav = model.generate(
+                text=line, reference_wav_path=refs[who], cfg_value=2.0, inference_timesteps=10,
+                max_len=min(4096, max(256, len(line) * 6)),
+            )
+            name = f"line{i + 1}_{who}_t{take}.wav"
+            sf.write(f"{OUT}/{name}", wav, sr)
+            names.append(name)
+            print(name)
+    outputs.commit()
+    return names
+
+
 @app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
 def fetch(names: list[str]) -> dict[str, bytes]:
     return {n: Path(f"{OUT}/{n}").read_bytes() for n in names}
@@ -280,6 +339,9 @@ def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, co
         return
     if stage == "round2":
         a, b = cute_images.spawn(), voices.spawn()
+        names = a.get() + b.get()
+    elif stage == "round3":
+        a, b = cute_images.spawn(4, True), story_voices.spawn()
         names = a.get() + b.get()
     elif stage == "images":
         names = images.remote(count)
