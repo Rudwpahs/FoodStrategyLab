@@ -71,8 +71,9 @@ CLIPS = [
     "she is bathing a baby doll. Natural motion, static camera.",
     "The brother walks in quickly, looks into the basin, gasps with wide eyes and shakes his head, pointing at the "
     "spinach. The girl looks up at him, puzzled. Natural motion, static camera.",
-    "The brother quickly lifts the spinach out of the basin with both hands and plunges it into a small bucket of cold "
-    "water beside the platform, splashing a little. The girl watches with her mouth open. Natural motion.",
+    "The brother quickly lifts the dripping spinach up out of the basin with both hands, turns to the side and drops it "
+    "into a separate blue plastic bucket full of cold water standing on the ground next to the platform. The girl "
+    "watches with wide eyes. Natural motion.",
     "Both children lean over the bucket and peek at the bright green spinach, then the girl claps her hands and "
     "giggles, the brother grins proudly. Natural motion, gentle slow push-in.",
 ]
@@ -147,12 +148,14 @@ def video(start: str, clips: int = 4, steps: int = 4) -> list[str]:
     load = time.time() - t0
     print(f"load {load:.0f}s")
 
+    # 고른 첫 장면에 맞는 아이 설명 (nat_<번호>_* 는 자연스러운 얼굴 판)
+    cast = NATURAL_CASTS[int(start.split("_")[1])] if start.startswith("nat_") else CAST
     frame = Image.open(f"{OUT}/{start}").convert("RGB").resize((W, H))
     names, stats, all_frames = [], [], []
     for i, prompt in enumerate(CLIPS[:clips]):
         t = time.time()
         out = pipe(
-            image=frame, prompt=f"{CAST}. {prompt} Photorealistic, hanok courtyard, winter morning.",
+            image=frame, prompt=f"{cast}. {prompt} Photorealistic, hanok courtyard, winter morning.",
             negative_prompt=NEGATIVE, height=H, width=W, num_frames=81,
             num_inference_steps=steps, guidance_scale=1.0, guidance_scale_2=1.0,
             generator=torch.Generator("cuda").manual_seed(7 + i),
