@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: 'download | images | round2 | round3 | video'
+        description: 'download | images | round2 | round3 | video | openings | stories'
         required: true
         default: 'images'
       start:
@@ -19,6 +19,10 @@ on:
         description: 'video 단계 클립 수 (5초씩)'
         required: false
         default: '4'
+      picks:
+        description: 'stories 단계: 이야기별 첫 장면 (예: spinach:spinach_open_1.png,jeon:jeon_open_0.png)'
+        required: false
+        default: ''
 
 concurrency:
   group: kid-lab
@@ -27,13 +31,14 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     env:
       MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
       STAGE: ${{ github.event.inputs.stage }}
       START: ${{ github.event.inputs.start }}
       CLIPS: ${{ github.event.inputs.clips }}
+      PICKS: ${{ github.event.inputs.picks }}
       KIDLAB_OUT: kidlab-out
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +47,7 @@ jobs:
           python-version: '3.12'
       - run: pip install -q modal==1.6.4
       - name: 실행
-        run: modal run tools/kid-lab/kidlab.py --stage "$STAGE" --start "${START:-opening_0.png}" --clips "${CLIPS:-4}"
+        run: modal run tools/kid-lab/kidlab.py --stage "$STAGE" --start "${START:-opening_0.png}" --clips "${CLIPS:-4}" --picks "${PICKS}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -328,13 +328,170 @@ def story_voices(takes: int = 2) -> list[str]:
     return names
 
 
+# ── 여러 레시피 이야기 (2026-12-02) ─────────────────────────────────────────────
+# 같은 두 아이(NATURAL_CASTS[1], 1-1 니트 모자)가 계속 나오는 시리즈. 불·기름·칼·뜨거운 물은 아이 장면에 넣지 않는다
+# (호두정과처럼 튀기는 요리는 아이 장면으로 쓰지 않는다). 재료·분량·순서는 레시피 카드에서만 보여 준다.
+SERIES_CAST = 1
+HANOK = ("In the courtyard of a traditional Korean hanok house in the countryside, clay roof tiles, earthen walls, "
+         "dried persimmons hanging, soft natural winter daylight")
+STORIES = {
+    "spinach": {
+        "opening": "The little girl kneels on a low wooden platform next to a wide shallow aluminum basin of clear water "
+                   "with a bunch of fresh green spinach in it, gently patting the spinach with a tiny pink towel as if "
+                   "giving it a bath, smiling sweetly. Right next to the basin on the platform stands a bright blue "
+                   "plastic bucket full of cold water. Her brother stands behind her, curious.",
+        "clips": [
+            "The little girl gently pats the spinach in the basin with the tiny towel, humming and swaying her head "
+            "happily like she is bathing a baby doll. Static camera.",
+            "The brother looks into the basin, his eyes go wide, he shakes his head and points at the spinach. The girl "
+            "looks up at him, puzzled. Static camera.",
+            "The brother grabs the spinach out of the basin with both hands and drops it straight into the blue bucket "
+            "of cold water next to it with a small splash. The girl watches with her mouth open. Static camera.",
+            "Both children lean over the blue bucket and peek at the bright green spinach inside, then the girl claps "
+            "her hands and giggles and the brother grins proudly. Gentle slow push-in.",
+        ],
+        "lines": [("girl", "시금치, 목욕하자~ 뽀득뽀득."), ("boy", "안 돼! 시금치는 목욕 오래 하면 기운 빠진대!"),
+                  ("boy", "찬물에 퐁당!"), ("girl", "우와, 초록색 됐다!")],
+    },
+    "jeon": {
+        "opening": "The two children sit at a low wooden table on the hanok wooden floor (maru). On the table is a "
+                   "plate of golden crispy kimchi pancakes (kimchijeon) that are already cooked and cooled, and next to "
+                   "it an empty round metal cooling rack. The little girl is carefully stacking the pancakes one on top "
+                   "of another into a tall tower, very proud. Her brother sits beside her watching. No stove, no fire.",
+        "clips": [
+            "The little girl carefully places another pancake on top of the tall pancake tower, concentrating, then "
+            "smiles proudly with both hands up. Static camera.",
+            "The brother gasps, his eyes go wide, and he waves both hands, shaking his head at the pancake tower. The "
+            "girl looks at him, puzzled. Static camera.",
+            "The brother takes the pancakes off the tower one by one and lays them side by side, not overlapping, on "
+            "the round metal cooling rack. The girl watches curiously. Static camera.",
+            "Both children each pick up a pancake piece from the rack and take a bite with a loud crunch, then look at "
+            "each other with delighted happy faces. Gentle slow push-in.",
+        ],
+        "lines": [("girl", "전 탑 쌓기! 높이높이~"), ("boy", "안 돼! 전은 겹쳐 두면 눅눅해진대!"),
+                  ("boy", "한 장씩 쫙~ 펴 놓자."), ("girl", "바삭바삭! 맛있다!")],
+    },
+    "egg": {
+        "opening": "The two children sit at a low wooden table on the hanok wooden floor (maru). On the table is a "
+                   "small bowl of already boiled, cooled white eggs in their shells, and next to it a clear glass bowl "
+                   "of water with ice cubes. The little girl holds one egg up close to her face and gently knocks on "
+                   "it with one finger, like knocking on a door. Her brother sits beside her watching. No stove, no fire.",
+        "clips": [
+            "The little girl knocks on the egg with one tiny finger and puts her ear to it as if waiting for someone "
+            "to open a door, very serious. Static camera.",
+            "The brother giggles, shakes his head, and points at the glass bowl of ice water. The girl looks at him, "
+            "curious. Static camera.",
+            "The brother gently puts the eggs into the glass bowl of ice water, then peels one egg slowly under the "
+            "water with his fingers, the shell coming off easily. The girl leans in, watching. Static camera.",
+            "The brother holds up a smooth, perfectly peeled shiny white egg, and the girl gasps with delight and "
+            "claps her hands. Gentle slow push-in.",
+        ],
+        "lines": [("girl", "똑똑, 달걀아. 문 열어 줘."), ("boy", "얼음물에 들어가면 옷을 잘 벗는대!"),
+                  ("boy", "물속에서 살살~"), ("girl", "우와, 쏙 벗겨졌다!")],
+    },
+}
+
+
+def _story_prompt(sid: str) -> str:
+    cast = NATURAL_CASTS[SERIES_CAST]
+    return ("Realistic candid family photo, vertical, true-to-life colors. " + HANOK + ", " + cast + ". "
+            + STORIES[sid]["opening"] + " Medium shot, 50mm lens, natural depth of field, unretouched photo, high detail.")
+
+
+@app.function(image=image, gpu="L40S", volumes={MODELS: models, OUT: outputs}, timeout=1200)
+def story_openings(ids: list[str], per_story: int = 4) -> list[str]:
+    import torch
+    from diffusers import ZImagePipeline
+
+    pipe = ZImagePipeline.from_pretrained(IMAGE_MODEL, torch_dtype=torch.bfloat16).to("cuda")
+    names = []
+    for s, sid in enumerate(ids):
+        for k in range(per_story):
+            img = pipe(_story_prompt(sid), height=H, width=W, num_inference_steps=9, guidance_scale=0.0,
+                       generator=torch.Generator("cuda").manual_seed(3000 + s * 10 + k)).images[0]
+            name = f"{sid}_open_{k}.png"
+            img.save(f"{OUT}/{name}")
+            names.append(name)
+    outputs.commit()
+    return names
+
+
+@app.function(image=image, gpu="H100", volumes={MODELS: models, OUT: outputs}, timeout=6000, memory=98304)
+def story_videos(picks: dict[str, str], takes: int = 2, steps: int = 4) -> list[str]:
+    """이야기마다 클립 4개 × 다시 뽑기 2개. a판은 앞 클립 마지막 장면에서 이어 가고, b판은 같은 시작 장면에서
+    다른 씨앗으로 만든다 (어색한 장면이 나오면 컷마다 고른다)."""
+    import torch
+    from diffusers import WanImageToVideoPipeline
+    from diffusers.utils import export_to_video
+    from huggingface_hub import hf_hub_download
+    from PIL import Image
+
+    t0 = time.time()
+    pipe = WanImageToVideoPipeline.from_pretrained(VIDEO_MODEL, torch_dtype=torch.bfloat16)
+    pipe.load_lora_weights(hf_hub_download(LORA_REPO, f"{LORA_DIR}/high_noise_model.safetensors"), adapter_name="fast")
+    pipe.load_lora_weights(hf_hub_download(LORA_REPO, f"{LORA_DIR}/low_noise_model.safetensors"),
+                           adapter_name="fast_2", load_into_transformer_2=True)
+    pipe.set_adapters(["fast", "fast_2"], adapter_weights=[1.0, 1.0])
+    pipe.enable_model_cpu_offload()
+    print(f"load {time.time() - t0:.0f}s")
+    cast = NATURAL_CASTS[SERIES_CAST]
+    names = []
+
+    def to_img(x):
+        return x if isinstance(x, Image.Image) else Image.fromarray((x * 255).clip(0, 255).astype("uint8"))
+
+    for sid, start in picks.items():
+        frame = Image.open(f"{OUT}/{start}").convert("RGB").resize((W, H))
+        for i, prompt in enumerate(STORIES[sid]["clips"]):
+            first = None
+            for take in range(takes):
+                t = time.time()
+                out = pipe(
+                    image=frame, prompt=f"{cast}. {prompt} Photorealistic, hanok, winter daylight, natural motion.",
+                    negative_prompt=NEGATIVE + ", duplicate, ghosting, double image, two hats, morphing",
+                    height=H, width=W, num_frames=81, num_inference_steps=steps, guidance_scale=1.0,
+                    guidance_scale_2=1.0, generator=torch.Generator("cuda").manual_seed(11 + i * 7 + take * 101),
+                ).frames[0]
+                name = f"{sid}_clip{i + 1}_{'ab'[take]}.mp4"
+                export_to_video(out, f"{OUT}/{name}", fps=16)
+                names.append(name)
+                if take == 0:
+                    first = out
+                print(f"{name} {time.time() - t:.0f}s")
+                outputs.commit()
+            frame = to_img(first[-1])
+    print(f"total {time.time() - t0:.0f}s")
+    return names
+
+
+@app.function(image=voice_image, gpu="L4", volumes={MODELS: models, OUT: outputs}, timeout=1800)
+def story_lines(ids: list[str], takes: int = 4) -> list[str]:
+    """고정 기준 녹음(ref_girl.wav, ref_boy.wav: 동생 B·오빠 B로 만든 평서문)으로 모든 대사를 만든다."""
+    import soundfile as sf
+    from voxcpm import VoxCPM
+
+    model = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
+    sr = model.tts_model.sample_rate
+    names = []
+    for sid in ids:
+        for i, (who, line) in enumerate(STORIES[sid]["lines"]):
+            for take in range(takes):
+                wav = model.generate(text=line, reference_wav_path=f"{OUT}/ref_{who}.wav", cfg_value=2.0,
+                                     inference_timesteps=10, max_len=min(4096, max(256, len(line) * 6)))
+                name = f"{sid}_line{i + 1}_{who}_t{take}.wav"
+                sf.write(f"{OUT}/{name}", wav, sr)
+                names.append(name)
+    outputs.commit()
+    return names
+
+
 @app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
 def fetch(names: list[str]) -> dict[str, bytes]:
     return {n: Path(f"{OUT}/{n}").read_bytes() for n in names}
 
 
 @app.local_entrypoint()
-def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, count: int = 6):
+def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, count: int = 6, picks: str = ""):
     out = Path(os.environ.get("KIDLAB_OUT", "kidlab-out"))
     out.mkdir(parents=True, exist_ok=True)
     if stage == "download":
@@ -343,6 +500,12 @@ def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, co
     if stage == "round2":
         a, b = cute_images.spawn(), voices.spawn()
         names = a.get() + b.get()
+    elif stage == "openings":
+        names = story_openings.remote(list(STORIES))
+    elif stage == "stories":
+        chosen = dict(p.split(":") for p in picks.split(",") if p)
+        a, b = story_videos.spawn(chosen), story_lines.spawn(list(chosen))
+        names = b.get() + a.get()
     elif stage == "round3":
         a, b = cute_images.spawn(4, True), story_voices.spawn()
         names = a.get() + b.get()
