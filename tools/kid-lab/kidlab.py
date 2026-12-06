@@ -526,6 +526,63 @@ def story_redo(sid: str, clips: list[int], from_video: str, takes: int = 3, step
     return names
 
 
+# 프레임 보간 (시험 1): Practical-RIFE 4.25 (코드·가중치 MIT). 16 fps 클립을 사이 장면을 계산해 32 fps로.
+rife_image = (
+    modal.Image.debian_slim(python_version="3.11")
+    .apt_install("git", "ffmpeg", "unzip")
+    .pip_install("torch==2.4.1", "numpy<2", "opencv-python-headless", "imageio[ffmpeg]", "gdown")
+    .run_commands(
+        "git clone --depth 1 https://github.com/hzwer/Practical-RIFE /rife",
+        "cd /tmp && gdown 1ZKjcbmt1hypiFprJPIKW0Tt0lr_2i7bg -O rife425.zip && unzip -o -q rife425.zip -d rife425",
+        "d=$(dirname $(find /tmp/rife425 -name flownet.pkl | head -1)) && mkdir -p /rife/train_log && cp $d/*.py $d/flownet.pkl /rife/train_log/",
+    )
+)
+
+
+@app.function(image=rife_image, gpu="L4", volumes={OUT: outputs}, timeout=1800)
+def rife(names: list[str]) -> list[str]:
+    import sys
+
+    import imageio.v3 as iio
+    import numpy as np
+    import torch
+    from torch.nn import functional as F
+
+    sys.path.insert(0, "/rife")
+    from train_log.RIFE_HDv3 import Model
+
+    model = Model()
+    model.load_model("/rife/train_log", -1)
+    model.eval()
+    model.device()
+    dev = torch.device("cuda")
+    out_names = []
+    for n in names:
+        frames = iio.imread(f"{OUT}/{n}")  # (N, H, W, 3)
+        h, w = frames.shape[1:3]
+        ph, pw = ((h - 1) // 128 + 1) * 128, ((w - 1) // 128 + 1) * 128
+
+        def t(x):
+            x = torch.from_numpy(x.copy()).to(dev).permute(2, 0, 1).float().unsqueeze(0) / 255.0
+            return F.pad(x, (0, pw - w, 0, ph - h))
+
+        res = []
+        with torch.no_grad():
+            for i in range(len(frames) - 1):
+                a, b = t(frames[i]), t(frames[i + 1])
+                mid = model.inference(a, b, timestep=0.5, scale=1.0)
+                res.append(frames[i])
+                res.append((mid[0] * 255.0).clamp(0, 255).byte().permute(1, 2, 0).cpu().numpy()[:h, :w])
+        res.append(frames[-1])
+        res.append(frames[-1])
+        on = n.replace(".mp4", "_rife32.mp4")
+        iio.imwrite(f"{OUT}/{on}", np.stack(res), fps=32, codec="libx264", macro_block_size=8)
+        out_names.append(on)
+        print(on, len(res))
+    outputs.commit()
+    return out_names
+
+
 @app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
 def fetch(names: list[str]) -> dict[str, bytes]:
     return {n: Path(f"{OUT}/{n}").read_bytes() for n in names}
@@ -547,6 +604,8 @@ def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, co
         chosen = dict(p.split(":") for p in picks.split(",") if p)
         a, b = story_videos.spawn(chosen), story_lines.spawn(list(chosen))
         names = b.get() + a.get()
+    elif stage == "rife":
+        names = rife.remote(picks.split(","))
     elif stage == "redo":
         sid, idx, src = picks.split(":")
         names = story_redo.remote(sid, [int(x) for x in idx.split("+")], src)
