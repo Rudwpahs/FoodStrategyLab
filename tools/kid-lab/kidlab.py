@@ -533,7 +533,8 @@ rife_image = (
     .pip_install("torch==2.4.1", "numpy<2", "opencv-python-headless", "imageio[ffmpeg]", "gdown")
     .run_commands(
         "git clone --depth 1 https://github.com/hzwer/Practical-RIFE /rife",
-        "cd /tmp && gdown 1ZKjcbmt1hypiFprJPIKW0Tt0lr_2i7bg -O rife425.zip && unzip -o -q rife425.zip -d rife425",
+        # 구글 드라이브 하루 한도에 걸리면 다음 판으로: 4.26 → 4.25 → 4.25.lite → 4.22 (모두 같은 MIT 저장소의 공식 링크)
+        "cd /tmp && for id in 1gViYvvQrtETBgU1w8axZSsr7YUuw31uy 1ZKjcbmt1hypiFprJPIKW0Tt0lr_2i7bg 1zlKblGuKNatulJNFf5jdB-emp9AqGK05 1qh2DSA9a1eZUTtZG9U9RQKO7N7OaUJ0_; do gdown $id -O rife.zip && break; sleep 5; done && unzip -o -q rife.zip -d rife425",
         "d=$(dirname $(find /tmp/rife425 -name flownet.pkl | head -1)) && mkdir -p /rife/train_log && cp $d/*.py $d/flownet.pkl /rife/train_log/",
     )
 )
