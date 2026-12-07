@@ -950,7 +950,10 @@ def t34_videos(frames: int = 49) -> list[str]:
         "B": dict(lora=(0.0, 1.0), steps=12, g1=3.5, g2=1.0, flf=False),
         "C": dict(lora=(0.0, 1.0), steps=12, g1=3.5, g2=1.0, flf=True),
     }
-    jobs = [(b, BEATS[b][2], f"t4_{b}_start.png", f"t4_{b}_end.png", k) for b in BEATS for k in "ABC"]
+    # 끝 그림: 김치전은 다시 만든 판(s13), 시금치는 편집이 세 번 다 실패해 C(끝 그림 방식)를 빼고 A·B만 비교
+    end_file = {"spinach_move": None, "egg_peel": "t4_egg_peel_end.png", "jeon_rack": "t4_jeon_rack_end_s13.png"}
+    jobs = [(b, BEATS[b][2], f"t4_{b}_start.png", end_file[b], k) for b in BEATS for k in "ABC"
+            if not (k == "C" and end_file[b] is None)]
     jobs += [("turn", PROFILE_TURN[2], "t3_turn_start.png", "t3_turn_end.png", k) for k in "AC"]
     names, log = [], []
     for b, motion, s, e, k in jobs:
