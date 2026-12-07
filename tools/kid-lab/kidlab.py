@@ -897,6 +897,38 @@ def t34_keyframes() -> list[str]:
     return names
 
 
+T4_END_EDITS = {
+    "spinach_move": "Edit this photo: remove all the spinach from the boy's hands and from the basin. Put the whole bunch "
+                    "of bright green spinach inside the blue bucket, leaves floating in the water of the bucket. The "
+                    "aluminum basin now holds only clear water. The boy's hands rest on the rim of the blue bucket. Keep the "
+                    "children, clothes, camera angle and background exactly the same.",
+    "jeon_rack": "Edit this photo: the white plate is now completely empty. The four red-orange kimchi pancakes lie flat on "
+                 "the round metal cooling rack, spread out side by side with clear gaps between them, none overlapping, "
+                 "none stacked. The boy points at the rack. Keep the children, clothes, camera angle and background exactly "
+                 "the same.",
+}
+
+
+@app.function(image=image, gpu="L40S", volumes={MODELS: models, OUT: outputs}, timeout=1200)
+def t4_endfix() -> list[str]:
+    import torch
+    from diffusers import Flux2KleinPipeline
+    from PIL import Image
+
+    pipe = Flux2KleinPipeline.from_pretrained(KLEIN, torch_dtype=torch.bfloat16).to("cuda")
+    names = []
+    for b, txt in T4_END_EDITS.items():
+        start = Image.open(f"{OUT}/t4_{b}_start.png").convert("RGB")
+        for seed in (11, 12, 13):
+            img = pipe(prompt=txt, image=[start], height=VH, width=VW, guidance_scale=1.0, num_inference_steps=4,
+                       generator=torch.Generator("cuda").manual_seed(seed)).images[0]
+            n = f"t4_{b}_end_s{seed}.png"
+            img.save(f"{OUT}/{n}")
+            names.append(n)
+    outputs.commit()
+    return names
+
+
 @app.function(image=image, gpu="H100", volumes={MODELS: models, OUT: outputs}, timeout=5400, memory=98304)
 def t34_videos(frames: int = 49) -> list[str]:
     """시험 4 설정 비교: A=지금(고속 4단계, CFG 1, 처음 그림만) / B=혼합(12단계, 고노이즈는 고속판 없이 CFG 3.5)
@@ -965,6 +997,8 @@ def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, co
         names = b.get() + a.get()
     elif stage == "t34key":
         names = t34_keyframes.remote()
+    elif stage == "t4endfix":
+        names = t4_endfix.remote()
     elif stage == "t34video":
         names = t34_videos.remote()
     elif stage == "lipmeasure":
