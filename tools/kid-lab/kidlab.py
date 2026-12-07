@@ -571,7 +571,7 @@ lip_image = (
     .apt_install("git", "ffmpeg", "libgl1", "libglib2.0-0")
     .pip_install("torch==2.5.1", "torchvision==0.20.1", extra_index_url="https://download.pytorch.org/whl/cu121")
     .pip_install("diffusers==0.32.2", "transformers==4.48.0", "decord==0.6.0", "accelerate==0.26.1", "einops==0.7.0",
-                 "omegaconf==2.3.0", "opencv-python==4.9.0.80", "mediapipe==0.10.11", "python_speech_features==0.6",
+                 "omegaconf==2.3.0", "opencv-python==4.9.0.80", "mediapipe==0.10.21", "python_speech_features==0.6",
                  "librosa==0.10.1", "scenedetect==0.6.1", "ffmpeg-python==0.2.0", "imageio==2.31.1",
                  "imageio-ffmpeg==0.5.1", "lpips==0.1.4", "huggingface-hub==0.30.2", "numpy==1.26.4", "kornia==0.8.0",
                  "DeepCache==0.1.1", "soundfile", "hf_transfer")
