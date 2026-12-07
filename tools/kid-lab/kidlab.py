@@ -779,6 +779,169 @@ def lip_measure(jobs: list[dict]) -> list[str]:
     return names + ["lip_measure.json"]
 
 
+# ── 시험 3·4 (2026-12-07): 캐릭터 시트 + 참고 그림 첫 장면, 처음·끝 그림(FLF) + 설정 비교 ─────────────────────
+# 그림: FLUX.2 klein 4B (Apache-2.0, 참고 그림 여러 장). 9B는 비상업이라 쓰지 않는다.
+KLEIN = "black-forest-labs/FLUX.2-klein-4B"
+GIRL_LOCK = ("a 3-year-old Korean toddler girl with a short black bob and straight bangs, wearing a close-fitting cream "
+             "ribbed knit bonnet that hugs her head, with ear flaps and a small rounded top and no pompom, its cream ties "
+             "tied in a neat bow under her chin, a red quilted padded vest with snap buttons over a cream fleece top")
+BOY_LOCK = ("a 5-year-old Korean boy with a short bowl cut, wearing a navy ribbed knit beanie with one navy pompom on top "
+            "and an olive-green quilted hooded puffer jacket with snap buttons")
+SHEET_VIEWS = {
+    "front": "standing, full body, facing the camera",
+    "three_quarter": "standing, full body, three-quarter view turned slightly to the left",
+    "profile": "standing, full body, side profile view facing left",
+    "back": "standing, full body, seen from behind",
+    "head": "close-up portrait of the head and shoulders, facing the camera",
+}
+REALISM = "Realistic candid photo, true-to-life colors, natural soft daylight, unretouched, high detail."
+SCENE_OPEN = {
+    "spinach": "In a traditional Korean hanok courtyard, the little girl kneels on a low wooden platform next to a wide "
+               "aluminum basin of clear water with a bunch of fresh dark-green spinach with pinkish roots, holding a "
+               "small soft pink cotton washcloth; a bright blue plastic bucket of clear cold water stands beside the "
+               "basin; her brother kneels on her right, both facing the camera, the basin in the middle of the frame.",
+    "jeon": "In a traditional Korean hanok courtyard, the two children sit behind a low wooden table; on the table a "
+            "plate with a short stack of four thin, plate-wide red-orange kimchi pancakes with visible chopped kimchi "
+            "and lacy crispy edges, and an empty round metal cooling rack next to it, both fully in frame in the middle; "
+            "the children face the camera.",
+    "egg": "In a traditional Korean hanok courtyard, the two children sit behind a low wooden table; on the table a "
+           "small bowl with four boiled brown eggs and a clear glass bowl of water with ice cubes, both in the middle of "
+           "the frame; the girl holds one brown egg at chest height; the children face the camera.",
+}
+# 시험 4: 손동작 비트마다 처음·끝 그림
+BEATS = {
+    "spinach_move": (
+        "In a traditional Korean hanok courtyard, the boy kneels by a wide aluminum basin of clear water holding a whole "
+        "bunch of fresh dark-green spinach with pinkish roots in both hands just above the water; a bright blue plastic "
+        "bucket of clear cold water stands right beside the basin; the girl watches. Basin and bucket in the middle of the frame.",
+        "Same scene: the aluminum basin is now empty except clear water; the whole bunch of bright green spinach is inside "
+        "the blue bucket of cold water; the boy's hands rest on the bucket rim; the girl smiles.",
+        "The boy lifts the whole bunch of spinach out of the basin and puts all of it into the blue bucket of cold water. "
+        "The basin is left empty. Natural motion, static camera."),
+    "egg_peel": (
+        "In a traditional Korean hanok courtyard at a low wooden table, the boy holds one whole boiled brown egg with both "
+        "hands fully under the water inside a clear glass bowl of ice water, the girl watches; the glass bowl in the middle "
+        "of the frame, close medium shot.",
+        "Same scene: the boy holds up a whole smooth glossy white peeled boiled egg above the glass bowl, small brown shell "
+        "flakes float in the ice water, the girl claps.",
+        "The boy peels the boiled egg under the water with his fingers, small shell flakes come off, then he lifts the whole "
+        "smooth peeled egg out. The egg stays whole, no yolk. Natural motion, static camera."),
+    "jeon_rack": (
+        "In a traditional Korean hanok courtyard at a low wooden table, a plate with a short stack of four thin plate-wide "
+        "red-orange kimchi pancakes and an empty round metal cooling rack next to it, both in the middle of the frame; the "
+        "boy reaches for the top pancake; the girl watches.",
+        "Same scene: the plate is empty and the four red-orange kimchi pancakes lie side by side on the round metal cooling "
+        "rack with gaps between them, not overlapping; the boy points at them proudly.",
+        "The boy takes the kimchi pancakes from the plate one at a time and lays each one flat on the cooling rack, side "
+        "by side, not touching. Natural motion, static camera."),
+}
+PROFILE_TURN = (
+    "The girl kneeling by the basin, facing the camera, smiling.",
+    "Same scene: the girl has turned her head to the side to look at her brother, side profile of her face, the bonnet "
+    "still close-fitting on her head.",
+    "The girl slowly turns her head to look at her brother. The close-fitting bonnet stays the same size. Natural motion.")
+VW, VH = 720, 1280
+
+
+@app.function(image=image, gpu="L40S", volumes={MODELS: models, OUT: outputs}, timeout=2400)
+def t34_keyframes() -> list[str]:
+    import torch
+    from diffusers import Flux2KleinPipeline
+    from PIL import Image
+
+    pipe = Flux2KleinPipeline.from_pretrained(KLEIN, torch_dtype=torch.bfloat16).to("cuda")
+    models.commit()
+
+    def gen(prompt, refs, seed, w=VW, h=VH):
+        kw = {"image": refs} if refs else {}
+        return pipe(prompt=prompt, height=h, width=w, guidance_scale=1.0, num_inference_steps=4,
+                    generator=torch.Generator("cuda").manual_seed(seed), **kw).images[0]
+
+    names = []
+    src = Image.open(f"{OUT}/nat_1_1.png").convert("RGB")  # 사용자가 고른 두 아이 (1-1)
+    face_ref = {"girl": src.crop((0, 480, 420, 1280)), "boy": src.crop((300, 420, 720, 1220))}
+    sheet = {}
+    for kid, lock in (("girl", GIRL_LOCK), ("boy", BOY_LOCK)):
+        for view, desc in SHEET_VIEWS.items():
+            for seed in (1, 2):
+                img = gen(f"Character turnaround reference photo of the same child as in the reference image: {lock}. "
+                          f"{desc}. Plain light grey studio background. {REALISM}", [face_ref[kid]], 100 + seed,
+                          768, 1024)
+                n = f"t3_sheet_{kid}_{view}_{seed}.png"
+                img.save(f"{OUT}/{n}")
+                names.append(n)
+                if seed == 1:
+                    sheet[(kid, view)] = img
+    refs2 = [sheet[("girl", "front")], sheet[("boy", "front")]]
+    who = f"The two children from the reference images: the girl ({GIRL_LOCK}) on the left and the boy ({BOY_LOCK}) on the right."
+    for sid, scene in SCENE_OPEN.items():
+        for seed in (1, 2):
+            n = f"t3_scene_{sid}_{seed}.png"
+            gen(f"{who} {scene} Medium shot, 50mm lens. {REALISM}", refs2, 300 + seed).save(f"{OUT}/{n}")
+            names.append(n)
+    # 옆모습 돌기: 처음 그림(정면) → 끝 그림(옆모습, 시트의 옆모습 참고)
+    start = gen(f"{who} {SCENE_OPEN['spinach']} {PROFILE_TURN[0]} {REALISM}", refs2, 401)
+    start.save(f"{OUT}/t3_turn_start.png")
+    end = gen(f"{who} {PROFILE_TURN[1]} Keep everything else identical to the first reference image. {REALISM}",
+              [start, sheet[("girl", "profile")]], 402)
+    end.save(f"{OUT}/t3_turn_end.png")
+    names += ["t3_turn_start.png", "t3_turn_end.png"]
+    for b, (s_txt, e_txt, _) in BEATS.items():
+        s_img = gen(f"{who} {s_txt} Medium shot, 50mm lens. {REALISM}", refs2, 500)
+        s_img.save(f"{OUT}/t4_{b}_start.png")
+        e_img = gen(f"{e_txt} Keep the same children, clothes, camera and background as the first reference image. {REALISM}",
+                    [s_img] + refs2, 501)
+        e_img.save(f"{OUT}/t4_{b}_end.png")
+        names += [f"t4_{b}_start.png", f"t4_{b}_end.png"]
+    outputs.commit()
+    return names
+
+
+@app.function(image=image, gpu="H100", volumes={MODELS: models, OUT: outputs}, timeout=5400, memory=98304)
+def t34_videos(frames: int = 49) -> list[str]:
+    """시험 4 설정 비교: A=지금(고속 4단계, CFG 1, 처음 그림만) / B=혼합(12단계, 고노이즈는 고속판 없이 CFG 3.5)
+    / C=B + 끝 그림(FLF). 시험 3: 옆모습 돌기 (A, C)."""
+    import torch
+    from diffusers import WanImageToVideoPipeline
+    from diffusers.utils import export_to_video
+    from huggingface_hub import hf_hub_download
+    from PIL import Image
+
+    pipe = WanImageToVideoPipeline.from_pretrained(VIDEO_MODEL, torch_dtype=torch.bfloat16)
+    pipe.load_lora_weights(hf_hub_download(LORA_REPO, f"{LORA_DIR}/high_noise_model.safetensors"), adapter_name="fast")
+    pipe.load_lora_weights(hf_hub_download(LORA_REPO, f"{LORA_DIR}/low_noise_model.safetensors"),
+                           adapter_name="fast_2", load_into_transformer_2=True)
+    pipe.enable_model_cpu_offload()
+    neg = NEGATIVE + ", plastic, rigid cloth, extra objects, floating objects, duplicate, morphing, yolk, broken egg, pizza, cheese"
+    settings = {
+        "A": dict(lora=(1.0, 1.0), steps=4, g1=1.0, g2=1.0, flf=False),
+        "B": dict(lora=(0.0, 1.0), steps=12, g1=3.5, g2=1.0, flf=False),
+        "C": dict(lora=(0.0, 1.0), steps=12, g1=3.5, g2=1.0, flf=True),
+    }
+    jobs = [(b, BEATS[b][2], f"t4_{b}_start.png", f"t4_{b}_end.png", k) for b in BEATS for k in "ABC"]
+    jobs += [("turn", PROFILE_TURN[2], "t3_turn_start.png", "t3_turn_end.png", k) for k in "AC"]
+    names, log = [], []
+    for b, motion, s, e, k in jobs:
+        st = settings[k]
+        pipe.set_adapters(["fast", "fast_2"], adapter_weights=list(st["lora"]))
+        t = time.time()
+        kw = {"last_image": Image.open(f"{OUT}/{e}").convert("RGB").resize((VW, VH))} if st["flf"] else {}
+        out = pipe(image=Image.open(f"{OUT}/{s}").convert("RGB").resize((VW, VH)),
+                   prompt=f"{GIRL_LOCK}; {BOY_LOCK}. {motion} Photorealistic, hanok courtyard, winter daylight.",
+                   negative_prompt=neg, height=VH, width=VW, num_frames=frames, num_inference_steps=st["steps"],
+                   guidance_scale=st["g1"], guidance_scale_2=st["g2"], generator=torch.Generator("cuda").manual_seed(21),
+                   **kw).frames[0]
+        n = f"t4_{b}_{k}.mp4" if b != "turn" else f"t3_turn_{k}.mp4"
+        export_to_video(out, f"{OUT}/{n}", fps=16)
+        names.append(n)
+        log.append({"clip": n, "sec": round(time.time() - t)})
+        print(json.dumps(log[-1]))
+        outputs.commit()
+    Path(f"{OUT}/t34_log.json").write_text(json.dumps(log))
+    outputs.commit()
+    return names + ["t34_log.json"]
+
+
 @app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
 def fetch(names: list[str]) -> dict[str, bytes]:
     return {n: Path(f"{OUT}/{n}").read_bytes() for n in names}
@@ -800,6 +963,10 @@ def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, co
         chosen = dict(p.split(":") for p in picks.split(",") if p)
         a, b = story_videos.spawn(chosen), story_lines.spawn(list(chosen))
         names = b.get() + a.get()
+    elif stage == "t34key":
+        names = t34_keyframes.remote()
+    elif stage == "t34video":
+        names = t34_videos.remote()
     elif stage == "lipmeasure":
         names = lip_measure.remote(LIP_JOBS)
     elif stage == "lipsync":
