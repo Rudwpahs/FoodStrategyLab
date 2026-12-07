@@ -553,7 +553,8 @@ class FaceDetector:
         h, w = img.shape[:2]
         res = self.mesh.process(img)
         if not res.multi_face_landmarks:
-            return None, None
+            # 잠깐 못 찾으면 바로 앞 프레임 값을 쓴다 (고개 숙임 등)
+            return getattr(self, "_last", (None, None))
         pts = np.array([[p.x * w, p.y * h] for p in res.multi_face_landmarks[0].landmark])
         a, b = pts[[70, 63, 105, 66, 107]].mean(0), pts[[336, 296, 334, 293, 300]].mean(0)
         left, right = (a, b) if a[0] < b[0] else (b, a)
@@ -563,7 +564,8 @@ class FaceDetector:
         lmk[[74, 77, 83, 86]] = pts[[1, 4, 5, 195]].mean(0)
         x1, y1 = pts.min(0)
         x2, y2 = pts.max(0)
-        return [int(x1), int(y1), int(x2), int(y2)], lmk
+        self._last = ([int(x1), int(y1), int(x2), int(y2)], lmk)
+        return self._last
 '''
 
 lip_image = (
@@ -641,9 +643,10 @@ def lipsync_test(jobs: list[dict]) -> list[str]:
                     for d in res.detections or []:
                         b = d.location_data.relative_bounding_box
                         cands.append((b.xmin * W, b.ymin * H, b.width * W, b.height * H))
-                    if cands:
-                        cands.sort(key=lambda c: c[0] + c[2] / 2)
-                        boxes.append(cands[0] if j["side"] == "left" else cands[-1])
+                    # 말하는 아이 쪽 절반에 중심이 있는 얼굴만 (한쪽만 잡힌 장면에서 다른 아이를 고르지 않게)
+                    half = [c for c in cands if ((c[0] + c[2] / 2) < W / 2) == (j["side"] == "left")]
+                    if half:
+                        boxes.append(max(half, key=lambda c: c[2] * c[3]))
                 i += 1
             if not boxes:
                 raise RuntimeError("speaker face not found")
@@ -651,6 +654,10 @@ def lipsync_test(jobs: list[dict]) -> list[str]:
             x1, y1 = bx[:, 0].min(), bx[:, 1].min()
             x2, y2 = (bx[:, 0] + bx[:, 2]).max(), (bx[:, 1] + bx[:, 3]).max()
             cx, cy, bw, bh = (x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) * 1.9, (y2 - y1) * 2.1
+            # 상자는 그 아이 쪽 절반 + 화면 폭 8%까지만 (다른 아이 얼굴이 들어오지 않게)
+            lo, hi = (0, W * 0.58) if j["side"] == "left" else (W * 0.42, W)
+            bw = min(bw, hi - lo)
+            cx = min(max(cx, lo + bw / 2), hi - bw / 2)
             cx1, cy1 = int(max(0, cx - bw / 2)) // 2 * 2, int(max(0, cy - bh / 2)) // 2 * 2
             cw = int(min(W - cx1, bw)) // 2 * 2
             chh = int(min(H - cy1, bh)) // 2 * 2
