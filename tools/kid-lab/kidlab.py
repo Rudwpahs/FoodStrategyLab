@@ -691,6 +691,94 @@ def lipsync_test(jobs: list[dict]) -> list[str]:
     return names + ["lipsync_report.json"]
 
 
+@app.function(image=lip_image, cpu=4, memory=8192, volumes={OUT: outputs}, timeout=1800)
+def lip_measure(jobs: list[dict]) -> list[str]:
+    """시험 2 측정: 두 아이 입 벌림(MediaPipe 입술 점 13·14 거리 ÷ 얼굴 높이 10·152)을 원본·립싱크본에서 프레임마다 재고
+    대사 소리 크기와의 상관, 듣는 아이 입 변화량을 계산한다. 말하는 아이 얼굴 확대 비교 영상도 만든다."""
+    import subprocess as sp
+
+    import cv2
+    import mediapipe as mp
+    import numpy as np
+
+    def faces(path):
+        cap = cv2.VideoCapture(path)
+        W = int(cap.get(3))
+        mesh = mp.solutions.face_mesh.FaceMesh(static_image_mode=True, max_num_faces=2, refine_landmarks=False,
+                                               min_detection_confidence=0.3)
+        rows = []
+        while True:
+            ok, fr = cap.read()
+            if not ok:
+                break
+            res = mesh.process(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB))
+            h, w = fr.shape[:2]
+            got = {}
+            for lm in res.multi_face_landmarks or []:
+                p = np.array([[q.x * w, q.y * h] for q in lm.landmark])
+                side = "left" if p[:, 0].mean() < W / 2 else "right"
+                face_h = np.linalg.norm(p[10] - p[152]) + 1e-6
+                got[side] = (float(np.linalg.norm(p[13] - p[14]) / face_h), p[[13, 14]].mean(0).tolist())
+            rows.append(got)
+        return rows
+
+    def energy(path, n):
+        raw = sp.run(["ffmpeg", "-loglevel", "error", "-i", path, "-ac", "1", "-ar", "16000", "-f", "f32le", "-"],
+                     capture_output=True).stdout
+        a = np.frombuffer(raw, np.float32)
+        hop = 16000 // 25
+        e = np.array([np.sqrt(np.mean(a[i * hop:(i + 1) * hop] ** 2)) if (i + 1) * hop <= len(a) else 0 for i in range(n)])
+        return e
+
+    def corr(x, y):
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        m = ~np.isnan(x) & ~np.isnan(y)
+        if m.sum() < 10 or np.std(x[m]) == 0 or np.std(y[m]) == 0:
+            return None
+        return round(float(np.corrcoef(x[m], y[m])[0, 1]), 3)
+
+    report, names = [], []
+    for j in jobs:
+        n, spk = j["name"], j["side"]
+        lis = "right" if spk == "left" else "left"
+        o, s = faces(f"{OUT}/{n}_orig.mp4"), faces(f"{OUT}/{n}_synced.mp4")
+        k = min(len(o), len(s))
+        e = energy(f"{OUT}/{n}_orig.mp4", k)
+        ap = lambda rows, side: [r[side][0] if side in r else np.nan for r in rows[:k]]  # noqa: E731
+        so, ss, lo, lsy = ap(o, spk), ap(s, spk), ap(o, lis), ap(s, lis)
+        # 말하는 동안(소리 > 최대의 15%)만, 대사 전후 0.3초 포함
+        speech = e > e.max() * 0.15
+        win = np.convolve(speech.astype(float), np.ones(15), "same") > 0
+        sel = lambda v: np.where(win, v, np.nan)  # noqa: E731
+        lis_change = np.nanmean(np.abs(np.array(lsy) - np.array(lo))) if not np.all(np.isnan(lo)) else None
+        report.append({
+            "name": n, "speaker": spk, "frames": k,
+            "speaker_aperture_vs_speech_corr_orig": corr(sel(so), e), "speaker_aperture_vs_speech_corr_synced": corr(sel(ss), e),
+            "speaker_detected_frames_orig": int(np.sum(~np.isnan(so))), "speaker_detected_frames_synced": int(np.sum(~np.isnan(ss))),
+            "listener_aperture_mean_abs_change": None if lis_change is None else round(float(lis_change), 4),
+            "listener_aperture_vs_speech_corr": corr(sel(lo), e),
+            "speaker_aperture_series_orig": [None if np.isnan(v) else round(v, 4) for v in so],
+            "speaker_aperture_series_synced": [None if np.isnan(v) else round(v, 4) for v in ss],
+            "speech_energy": [round(float(v), 5) for v in e],
+        })
+        # 말하는 아이 얼굴 확대 비교 영상 (원본 | 립싱크, 소리 포함)
+        pts = [r[spk][1] for r in s[:k] if spk in r] or [r[spk][1] for r in o[:k] if spk in r]
+        if pts:
+            cx, cy = np.median(np.array(pts), axis=0)
+            size = 300
+            x0 = int(min(max(cx - size / 2, 0), 720 - size)) // 2 * 2
+            y0 = int(min(max(cy - size * 0.62, 0), 1280 - size)) // 2 * 2
+            crop = f"crop={size}:{size}:{x0}:{y0},scale=360:360"
+            sp.run(f"ffmpeg -y -loglevel error -i {OUT}/{n}_orig.mp4 -i {OUT}/{n}_synced.mp4 -filter_complex "
+                   f"'[0:v]{crop}[a];[1:v]{crop}[b];[a][b]hstack=2[v]' -map '[v]' -map 1:a -c:v libx264 -crf 18 "
+                   f"-c:a aac {OUT}/{n}_facezoom.mp4", shell=True, check=True)
+            names.append(f"{n}_facezoom.mp4")
+        print(json.dumps({k2: v for k2, v in report[-1].items() if not k2.endswith(("series_orig", "series_synced", "energy"))}))
+    Path(f"{OUT}/lip_measure.json").write_text(json.dumps(report))
+    outputs.commit()
+    return names + ["lip_measure.json"]
+
+
 @app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
 def fetch(names: list[str]) -> dict[str, bytes]:
     return {n: Path(f"{OUT}/{n}").read_bytes() for n in names}
@@ -712,6 +800,8 @@ def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, co
         chosen = dict(p.split(":") for p in picks.split(",") if p)
         a, b = story_videos.spawn(chosen), story_lines.spawn(list(chosen))
         names = b.get() + a.get()
+    elif stage == "lipmeasure":
+        names = lip_measure.remote(LIP_JOBS)
     elif stage == "lipsync":
         names = lipsync_test.remote(LIP_JOBS)
     elif stage == "redo":
