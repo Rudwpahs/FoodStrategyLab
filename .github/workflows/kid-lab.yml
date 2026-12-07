@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: 'download | images | round2 | round3 | video | openings | stories | redo | lipsync | lipmeasure | t34key | t4endfix | t34video'
+        description: 'download | images | round2 | round3 | video | openings | stories | redo | lipsync | lipmeasure | t34key | t4endfix | t34video | t4extra'
         required: true
         default: 'images'
       start:

@@ -930,7 +930,7 @@ def t4_endfix() -> list[str]:
 
 
 @app.function(image=image, gpu="H100", volumes={MODELS: models, OUT: outputs}, timeout=5400, memory=98304)
-def t34_videos(frames: int = 49) -> list[str]:
+def t34_videos(frames: int = 49, extra: bool = False) -> list[str]:
     """시험 4 설정 비교: A=지금(고속 4단계, CFG 1, 처음 그림만) / B=혼합(12단계, 고노이즈는 고속판 없이 CFG 3.5)
     / C=B + 끝 그림(FLF). 시험 3: 옆모습 돌기 (A, C)."""
     import torch
@@ -952,11 +952,17 @@ def t34_videos(frames: int = 49) -> list[str]:
     }
     # 끝 그림: 김치전은 다시 만든 판(s13), 시금치는 편집이 세 번 다 실패해 C(끝 그림 방식)를 빼고 A·B만 비교
     end_file = {"spinach_move": None, "egg_peel": "t4_egg_peel_end.png", "jeon_rack": "t4_jeon_rack_end_s13.png"}
-    jobs = [(b, BEATS[b][2], f"t4_{b}_start.png", end_file[b], k) for b in BEATS for k in "ABC"
-            if not (k == "C" and end_file[b] is None)]
-    jobs += [("turn", PROFILE_TURN[2], "t3_turn_start.png", "t3_turn_end.png", k) for k in "AC"]
+    if extra:
+        # 빠진 칸: D = A(고속 4단계, CFG 1) + 끝 그림. 씨앗 2개, C도 두 번째 씨앗으로 한 번 더 (n=1 보완)
+        settings["D"] = dict(lora=(1.0, 1.0), steps=4, g1=1.0, g2=1.0, flf=True)
+        jobs = [(b, BEATS[b][2], f"t4_{b}_start.png", end_file[b], k, sd)
+                for b in ("egg_peel", "jeon_rack") for k, sd in (("D", 21), ("D", 22), ("C", 22))]
+    else:
+        jobs = [(b, BEATS[b][2], f"t4_{b}_start.png", end_file[b], k, 21) for b in BEATS for k in "ABC"
+                if not (k == "C" and end_file[b] is None)]
+        jobs += [("turn", PROFILE_TURN[2], "t3_turn_start.png", "t3_turn_end.png", k, 21) for k in "AC"]
     names, log = [], []
-    for b, motion, s, e, k in jobs:
+    for b, motion, s, e, k, sd in jobs:
         st = settings[k]
         pipe.set_adapters(["fast", "fast_2"], adapter_weights=list(st["lora"]))
         t = time.time()
@@ -964,17 +970,17 @@ def t34_videos(frames: int = 49) -> list[str]:
         out = pipe(image=Image.open(f"{OUT}/{s}").convert("RGB").resize((VW, VH)),
                    prompt=f"{GIRL_LOCK}; {BOY_LOCK}. {motion} Photorealistic, hanok courtyard, winter daylight.",
                    negative_prompt=neg, height=VH, width=VW, num_frames=frames, num_inference_steps=st["steps"],
-                   guidance_scale=st["g1"], guidance_scale_2=st["g2"], generator=torch.Generator("cuda").manual_seed(21),
+                   guidance_scale=st["g1"], guidance_scale_2=st["g2"], generator=torch.Generator("cuda").manual_seed(sd),
                    **kw).frames[0]
-        n = f"t4_{b}_{k}.mp4" if b != "turn" else f"t3_turn_{k}.mp4"
+        n = (f"t4_{b}_{k}.mp4" if sd == 21 else f"t4_{b}_{k}_s{sd}.mp4") if b != "turn" else f"t3_turn_{k}.mp4"
         export_to_video(out, f"{OUT}/{n}", fps=16)
         names.append(n)
         log.append({"clip": n, "sec": round(time.time() - t)})
         print(json.dumps(log[-1]))
         outputs.commit()
-    Path(f"{OUT}/t34_log.json").write_text(json.dumps(log))
+    Path(f"{OUT}/t34_log{'_extra' if extra else ''}.json").write_text(json.dumps(log))
     outputs.commit()
-    return names + ["t34_log.json"]
+    return names + [f"t34_log{'_extra' if extra else ''}.json"]
 
 
 @app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
@@ -1004,6 +1010,8 @@ def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, co
         names = t4_endfix.remote()
     elif stage == "t34video":
         names = t34_videos.remote()
+    elif stage == "t4extra":
+        names = t34_videos.remote(extra=True)
     elif stage == "lipmeasure":
         names = lip_measure.remote(LIP_JOBS)
     elif stage == "lipsync":
