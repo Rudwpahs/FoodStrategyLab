@@ -2,7 +2,7 @@
 
 - 이어지는 판만: a판 사슬(+ 마지막 컷만 b판), 달걀은 a → a → r2(2a 끝에서 시작) → x(r2 끝에서 시작)
 - 32 fps: 16 fps 원본을 정확히 2장씩 반복 (또는 RIFE로 만든 32 fps 클립)
-- 소리: 줄마다 크기 맞춤 + 8ms 페이드, 배경음 더킹(대사 때만 낮춤), 카드 구간 음악 유지, 2단계 loudnorm(-14 LUFS, -1 dBTP)
+- 소리: 줄마다 크기 맞춤 + 8ms 페이드, 배경음 더킹(대사 때만 낮춤), 카드 구간 음악 유지, 측정 후 고정 이득 + 리미터로 -14 LUFS
 - 레시피 카드 10초
 
 사용: python3 compose2.py <이야기> <컷판,…> <대사판,…> <dup|rife> [출력이름]
@@ -25,7 +25,7 @@ CARD_S = 10
 SCENE_S = 20
 TOTAL = SCENE_S + CARD_S
 VOICE_TARGET_DB = -20.0   # 대사 줄의 '말하는 부분' RMS 목표
-MUSIC_BED_DB = -30.0      # 대사 없을 때 배경음 RMS 목표 (더킹으로 대사 중엔 더 낮아짐)
+MUSIC_BED_DB = -26.0      # 대사 없을 때 배경음 RMS 목표 (더킹으로 대사 중엔 더 낮아짐). -30이면 LRA가 11을 넘어 loudnorm이 동적 모드로 빠졌다
 
 
 def ff(*args):
@@ -112,21 +112,26 @@ def main(sid, clip_takes, line_takes, mode, name=None):
     afc += ''.join(vl) + f'amix=inputs=4:normalize=0,atrim=0:{TOTAL},alimiter=limit=0.89:level=false,asplit=2[vmix][vkey];'
     afc += (f'[0:a]aresample=48000,aformat=channel_layouts=mono,volume={music_gain:.2f}dB,atrim=0:{TOTAL},'
             f'afade=t=out:st={TOTAL - 1.5}:d=1.5[m];')
-    afc += '[m][vkey]sidechaincompress=threshold=0.015:ratio=8:attack=20:release=400[md];'
+    afc += '[m][vkey]sidechaincompress=threshold=0.006:ratio=20:attack=10:release=350[md];'
     afc += f'[vmix][md]amix=inputs=2:normalize=0,atrim=0:{TOTAL},aformat=channel_layouts=stereo[mix]'
     ff(*ain, '-filter_complex', afc, '-map', '[mix]', '-ar', '48000', '-c:a', 'pcm_f32le', f'{out}/premaster.wav')
 
-    # 3) 2단계 loudnorm
-    r = subprocess.run([FF, '-hide_banner', '-i', f'{out}/premaster.wav', '-af',
-                        'loudnorm=I=-14:TP=-1:LRA=11:print_format=json', '-f', 'null', '-'],
-                       capture_output=True, text=True).stderr
-    m = json.loads(r[r.rfind('{'): r.rfind('}') + 1])
-    ln = (f"loudnorm=I=-14:TP=-1:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:"
-          f"measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true")
+    # 3) 마스터: 측정 → 고정 이득 + 리미터 (loudnorm 동적 모드를 쓰지 않는다). 결과를 다시 재서 기록한다
+    def measure(path):
+        r = subprocess.run([FF, '-hide_banner', '-i', path, '-af', 'loudnorm=I=-14:TP=-1:LRA=11:print_format=json',
+                            '-f', 'null', '-'], capture_output=True, text=True).stderr
+        return json.loads(r[r.rfind('{'): r.rfind('}') + 1])
+
+    m = measure(f'{out}/premaster.wav')
+    gain = -14.0 - float(m['input_i'])
+    ff('-i', f'{out}/premaster.wav', '-af', f'volume={gain:.2f}dB,alimiter=limit=0.82:attack=2:release=60:level=false',
+       '-ar', '48000', '-c:a', 'pcm_f32le', f'{out}/master.wav')
+    m2 = measure(f'{out}/master.wav')
     final = f'{K}/test1/kids_{name}.mp4'
-    ff('-i', f'{out}/video_only.mp4', '-i', f'{out}/premaster.wav', '-map', '0:v', '-map', '1:a', '-c:v', 'copy',
-       '-af', ln + ',aresample=48000', '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-t', str(TOTAL), final)
-    print(json.dumps({'final': final, 'premaster_I': m['input_i'], 'premaster_LRA': m['input_lra'],
+    ff('-i', f'{out}/video_only.mp4', '-i', f'{out}/master.wav', '-map', '0:v', '-map', '1:a', '-c:v', 'copy',
+       '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-t', str(TOTAL), final)
+    print(json.dumps({'final': final, 'premaster_I': m['input_i'], 'premaster_LRA': m['input_lra'], 'master_gain_db': round(gain, 1),
+                      'master_I': m2['input_i'], 'master_TP': m2['input_tp'], 'master_LRA': m2['input_lra'],
                       'gains_db': [round(g, 1) for g in gains], 'music_gain_db': round(music_gain, 1)}))
 
 
