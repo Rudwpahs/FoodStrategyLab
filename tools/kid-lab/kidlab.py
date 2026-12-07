@@ -526,6 +526,164 @@ def story_redo(sid: str, clips: list[int], from_video: str, takes: int = 3, step
     return names
 
 
+# ── 시험 2: 립싱크 (2026-12-07) ─────────────────────────────────────────────────
+# LatentSync 1.6 (코드 Apache-2.0, 가중치 OpenRAIL++). 원래 얼굴 찾기에 쓰는 InsightFace 모델은 비상업 전용이라
+# MediaPipe Face Mesh(Apache-2.0)로 바꾼다 (LatentSync는 눈썹 가운데 2점 + 코 1점만 쓴다).
+# 말하는 아이 얼굴 둘레만 잘라 립싱크하고 원래 화면에 다시 붙인다. 듣는 아이 얼굴은 모델을 거치지 않는다.
+LIP_JOBS = [
+    {"name": "spinach_best", "clip": "spinach_clip1_a.mp4", "voice": "spinach_line1_girl_t1.wav", "side": "left"},
+    {"name": "jeon_best", "clip": "jeon_clip2_a.mp4", "voice": "jeon_line2_boy_t1.wav", "side": "right"},
+    {"name": "jeon_hard", "clip": "jeon_clip3_b.mp4", "voice": "jeon_line3_boy_t1.wav", "side": "right"},
+    {"name": "egg_hard", "clip": "egg_clip4_r1.mp4", "voice": "egg_line4_girl_t1.wav", "side": "left"},
+]
+MP_FACE_DETECTOR = '''
+import mediapipe as mp
+import numpy as np
+
+
+class FaceDetector:
+    """InsightFace 대신 MediaPipe Face Mesh (Apache-2.0)."""
+
+    def __init__(self, device="cuda"):
+        self.mesh = mp.solutions.face_mesh.FaceMesh(static_image_mode=False, max_num_faces=1, refine_landmarks=False,
+                                                    min_detection_confidence=0.3, min_tracking_confidence=0.3)
+
+    def __call__(self, frame, threshold=0.5):
+        img = np.ascontiguousarray(np.asarray(frame).astype(np.uint8))
+        h, w = img.shape[:2]
+        res = self.mesh.process(img)
+        if not res.multi_face_landmarks:
+            return None, None
+        pts = np.array([[p.x * w, p.y * h] for p in res.multi_face_landmarks[0].landmark])
+        a, b = pts[[70, 63, 105, 66, 107]].mean(0), pts[[336, 296, 334, 293, 300]].mean(0)
+        left, right = (a, b) if a[0] < b[0] else (b, a)
+        lmk = np.zeros((106, 2))
+        lmk[[43, 48, 49, 51, 50]] = left
+        lmk[101:106] = right
+        lmk[[74, 77, 83, 86]] = pts[[1, 4, 5, 195]].mean(0)
+        x1, y1 = pts.min(0)
+        x2, y2 = pts.max(0)
+        return [int(x1), int(y1), int(x2), int(y2)], lmk
+'''
+
+lip_image = (
+    modal.Image.debian_slim(python_version="3.10")
+    .apt_install("git", "ffmpeg", "libgl1", "libglib2.0-0")
+    .pip_install("torch==2.5.1", "torchvision==0.20.1", extra_index_url="https://download.pytorch.org/whl/cu121")
+    .pip_install("diffusers==0.32.2", "transformers==4.48.0", "decord==0.6.0", "accelerate==0.26.1", "einops==0.7.0",
+                 "omegaconf==2.3.0", "opencv-python==4.9.0.80", "mediapipe==0.10.11", "python_speech_features==0.6",
+                 "librosa==0.10.1", "scenedetect==0.6.1", "ffmpeg-python==0.2.0", "imageio==2.31.1",
+                 "imageio-ffmpeg==0.5.1", "lpips==0.1.4", "huggingface-hub==0.30.2", "numpy==1.26.4", "kornia==0.8.0",
+                 "DeepCache==0.1.1", "soundfile", "hf_transfer")
+    .run_commands("git clone --depth 1 https://github.com/bytedance/LatentSync /LatentSync")
+    .env({"HF_HUB_ENABLE_HF_TRANSFER": "1", "HF_HOME": f"{MODELS}/hf"})
+)
+
+
+@app.function(image=lip_image, gpu="L4", volumes={MODELS: models, OUT: outputs}, timeout=3600)
+def lipsync_test(jobs: list[dict]) -> list[str]:
+    import re
+    import shutil
+    import subprocess as sp
+
+    import cv2
+    import mediapipe as mp
+    import numpy as np
+    from huggingface_hub import hf_hub_download
+
+    ls = "/LatentSync"
+    Path(f"{ls}/latentsync/utils/face_detector.py").write_text(MP_FACE_DETECTOR)
+    ck = Path(f"{ls}/checkpoints")
+    for f in ["latentsync_unet.pt", "whisper/tiny.pt", "auxiliary/syncnet_v2.model", "auxiliary/sfd_face.pth"]:
+        p = hf_hub_download("ByteDance/LatentSync-1.6", f)
+        (ck / f).parent.mkdir(parents=True, exist_ok=True)
+        if not (ck / f).exists():
+            shutil.copy(p, ck / f)
+    models.commit()
+
+    def run(cmd, **kw):
+        r = sp.run(cmd, shell=True, capture_output=True, text=True, **kw)
+        if r.returncode:
+            print(r.stdout[-3000:], r.stderr[-3000:])
+            raise RuntimeError(cmd[:120])
+        return r.stdout + r.stderr
+
+    def sync_conf(video):
+        out = run(f"cd {ls} && python -m eval.eval_sync_conf --video_path {video} --temp_dir /tmp/sc_{Path(video).stem}")
+        m = re.search(r"SyncNet confidence: ([\d.\-]+)", out)
+        o = re.search(r"AV offset: (-?\d+)", out)
+        return (float(m.group(1)) if m else None, int(o.group(1)) if o else None)
+
+    names, report = [], []
+    work = Path("/tmp/lip")
+    work.mkdir(exist_ok=True)
+    for j in jobs:
+        n = j["name"]
+        try:
+            t0 = time.time()
+            # 5초 원본(16fps 80장) → 25fps, 대사는 0.5초 뒤 시작, 길이 5초
+            run(f"ffmpeg -y -loglevel error -i {OUT}/{j['clip']} -vf trim=end_frame=80,setpts=PTS-STARTPTS,fps=25 "
+                f"-c:v libx264 -crf 14 -pix_fmt yuv420p {work}/{n}_v25.mp4")
+            run(f"ffmpeg -y -loglevel error -i {OUT}/{j['voice']} -af adelay=500|500,apad,atrim=0:5 -ac 1 -ar 16000 "
+                f"{work}/{n}_a.wav")
+            # 말하는 아이 얼굴 찾기 (MediaPipe 얼굴 감지, 왼쪽/오른쪽으로 고름) → 고정 자르기 상자
+            cap = cv2.VideoCapture(f"{work}/{n}_v25.mp4")
+            W, H = int(cap.get(3)), int(cap.get(4))
+            boxes, i = [], 0
+            det = mp.solutions.face_detection.FaceDetection(model_selection=1, min_detection_confidence=0.3)
+            while True:
+                ok, fr = cap.read()
+                if not ok:
+                    break
+                if i % 5 == 0:
+                    res = det.process(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB))
+                    cands = []
+                    for d in res.detections or []:
+                        b = d.location_data.relative_bounding_box
+                        cands.append((b.xmin * W, b.ymin * H, b.width * W, b.height * H))
+                    if cands:
+                        cands.sort(key=lambda c: c[0] + c[2] / 2)
+                        boxes.append(cands[0] if j["side"] == "left" else cands[-1])
+                i += 1
+            if not boxes:
+                raise RuntimeError("speaker face not found")
+            bx = np.array(boxes)
+            x1, y1 = bx[:, 0].min(), bx[:, 1].min()
+            x2, y2 = (bx[:, 0] + bx[:, 2]).max(), (bx[:, 1] + bx[:, 3]).max()
+            cx, cy, bw, bh = (x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) * 1.9, (y2 - y1) * 2.1
+            cx1, cy1 = int(max(0, cx - bw / 2)) // 2 * 2, int(max(0, cy - bh / 2)) // 2 * 2
+            cw = int(min(W - cx1, bw)) // 2 * 2
+            chh = int(min(H - cy1, bh)) // 2 * 2
+            crop = f"crop={cw}:{chh}:{cx1}:{cy1}"
+            run(f"ffmpeg -y -loglevel error -i {work}/{n}_v25.mp4 -vf {crop} -c:v libx264 -crf 14 {work}/{n}_crop.mp4")
+            # 립싱크
+            run(f"cd {ls} && python -m scripts.inference --unet_config_path configs/unet/stage2_512.yaml "
+                f"--inference_ckpt_path checkpoints/latentsync_unet.pt --inference_steps 20 --guidance_scale 1.5 "
+                f"--enable_deepcache --seed 1247 --video_path {work}/{n}_crop.mp4 --audio_path {work}/{n}_a.wav "
+                f"--video_out_path {work}/{n}_crop_synced.mp4")
+            # 원래 화면에 다시 붙이기 + 비교용
+            run(f"ffmpeg -y -loglevel error -i {work}/{n}_v25.mp4 -i {work}/{n}_crop_synced.mp4 -filter_complex "
+                f"[0:v][1:v]overlay={cx1}:{cy1}:shortest=1[v] -map [v] -map 1:a -c:v libx264 -crf 16 -c:a aac "
+                f"{OUT}/{n}_synced.mp4")
+            run(f"ffmpeg -y -loglevel error -i {work}/{n}_v25.mp4 -i {work}/{n}_a.wav -map 0:v -map 1:a -c:v copy "
+                f"-c:a aac -shortest {OUT}/{n}_orig.mp4")
+            run(f"ffmpeg -y -loglevel error -i {work}/{n}_crop.mp4 -i {work}/{n}_a.wav -map 0:v -map 1:a -c:v copy "
+                f"-c:a aac -shortest {work}/{n}_crop_orig.mp4")
+            run(f"ffmpeg -y -loglevel error -i {OUT}/{n}_orig.mp4 -i {OUT}/{n}_synced.mp4 -filter_complex "
+                f"[0:v][1:v]hstack=2[v] -map [v] -map 1:a -c:v libx264 -crf 18 -c:a aac {OUT}/{n}_sbs.mp4")
+            before, after = sync_conf(f"{work}/{n}_crop_orig.mp4"), sync_conf(f"{work}/{n}_crop_synced.mp4")
+            report.append({"name": n, "crop": [cx1, cy1, cw, chh], "syncnet_conf_before": before,
+                           "syncnet_conf_after": after, "sec": round(time.time() - t0)})
+            names += [f"{n}_synced.mp4", f"{n}_orig.mp4", f"{n}_sbs.mp4"]
+        except Exception as e:  # noqa: BLE001 — 한 장면이 실패해도 나머지는 계속
+            report.append({"name": n, "error": str(e)[:300]})
+        print(json.dumps(report[-1]))
+        outputs.commit()
+    Path(f"{OUT}/lipsync_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1))
+    outputs.commit()
+    return names + ["lipsync_report.json"]
+
+
 @app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
 def fetch(names: list[str]) -> dict[str, bytes]:
     return {n: Path(f"{OUT}/{n}").read_bytes() for n in names}
@@ -547,6 +705,8 @@ def main(stage: str = "images", start: str = "opening_0.png", clips: int = 4, co
         chosen = dict(p.split(":") for p in picks.split(",") if p)
         a, b = story_videos.spawn(chosen), story_lines.spawn(list(chosen))
         names = b.get() + a.get()
+    elif stage == "lipsync":
+        names = lipsync_test.remote(LIP_JOBS)
     elif stage == "redo":
         sid, idx, src = picks.split(":")
         names = story_redo.remote(sid, [int(x) for x in idx.split("+")], src)
