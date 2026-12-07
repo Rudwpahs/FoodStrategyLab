@@ -622,9 +622,9 @@ def lipsync_test(jobs: list[dict]) -> list[str]:
         try:
             t0 = time.time()
             # 5초 원본(16fps 80장) → 25fps, 대사는 0.5초 뒤 시작, 길이 5초
-            run(f"ffmpeg -y -loglevel error -i {OUT}/{j['clip']} -vf trim=end_frame=80,setpts=PTS-STARTPTS,fps=25 "
+            run(f"ffmpeg -y -loglevel error -i {OUT}/{j['clip']} -vf 'trim=end_frame=80,setpts=PTS-STARTPTS,fps=25' "
                 f"-c:v libx264 -crf 14 -pix_fmt yuv420p {work}/{n}_v25.mp4")
-            run(f"ffmpeg -y -loglevel error -i {OUT}/{j['voice']} -af adelay=500|500,apad,atrim=0:5 -ac 1 -ar 16000 "
+            run(f"ffmpeg -y -loglevel error -i {OUT}/{j['voice']} -af 'adelay=500|500,apad,atrim=0:5' -ac 1 -ar 16000 "
                 f"{work}/{n}_a.wav")
             # 말하는 아이 얼굴 찾기 (MediaPipe 얼굴 감지, 왼쪽/오른쪽으로 고름) → 고정 자르기 상자
             cap = cv2.VideoCapture(f"{work}/{n}_v25.mp4")
@@ -663,14 +663,14 @@ def lipsync_test(jobs: list[dict]) -> list[str]:
                 f"--video_out_path {work}/{n}_crop_synced.mp4")
             # 원래 화면에 다시 붙이기 + 비교용
             run(f"ffmpeg -y -loglevel error -i {work}/{n}_v25.mp4 -i {work}/{n}_crop_synced.mp4 -filter_complex "
-                f"[0:v][1:v]overlay={cx1}:{cy1}:shortest=1[v] -map [v] -map 1:a -c:v libx264 -crf 16 -c:a aac "
+                f"'[0:v][1:v]overlay={cx1}:{cy1}:shortest=1[v]' -map '[v]' -map 1:a -c:v libx264 -crf 16 -c:a aac "
                 f"{OUT}/{n}_synced.mp4")
             run(f"ffmpeg -y -loglevel error -i {work}/{n}_v25.mp4 -i {work}/{n}_a.wav -map 0:v -map 1:a -c:v copy "
                 f"-c:a aac -shortest {OUT}/{n}_orig.mp4")
             run(f"ffmpeg -y -loglevel error -i {work}/{n}_crop.mp4 -i {work}/{n}_a.wav -map 0:v -map 1:a -c:v copy "
                 f"-c:a aac -shortest {work}/{n}_crop_orig.mp4")
             run(f"ffmpeg -y -loglevel error -i {OUT}/{n}_orig.mp4 -i {OUT}/{n}_synced.mp4 -filter_complex "
-                f"[0:v][1:v]hstack=2[v] -map [v] -map 1:a -c:v libx264 -crf 18 -c:a aac {OUT}/{n}_sbs.mp4")
+                f"'[0:v][1:v]hstack=2[v]' -map '[v]' -map 1:a -c:v libx264 -crf 18 -c:a aac {OUT}/{n}_sbs.mp4")
             before, after = sync_conf(f"{work}/{n}_crop_orig.mp4"), sync_conf(f"{work}/{n}_crop_synced.mp4")
             report.append({"name": n, "crop": [cx1, cy1, cw, chh], "syncnet_conf_before": before,
                            "syncnet_conf_after": after, "sec": round(time.time() - t0)})
