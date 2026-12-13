@@ -21,6 +21,8 @@ jobs:
       - run: pip install -q modal==1.6.4
       - name: 이번 달 요약
         run: modal billing summary --for "this month" || true
+      - name: 이번 달 요약 (JSON, 자동 제작의 예산 확인이 읽는 형태)
+        run: modal billing summary --for "this month" --json || true
       - name: 이번 달 자원별 (하루 단위)
         run: modal billing report --for "this month" --resolution d --show-resources || true
       - name: 지난달 요약
