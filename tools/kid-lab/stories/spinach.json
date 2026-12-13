@@ -1,0 +1,58 @@
+{
+  "id": "spinach",
+  "bgm": "musicbox",
+  "recipe": {
+    "dishName": "시금치나물",
+    "topic": "시금치는 왜 데친 뒤 찬물에 헹굴까?",
+    "ingredients": [
+      { "name": "시금치", "amount": "1단" },
+      { "name": "굵은소금", "amount": "1작은술" },
+      { "name": "국간장", "amount": "1작은술" },
+      { "name": "다진 마늘", "amount": "1/2작은술" },
+      { "name": "참기름", "amount": "1큰술" }
+    ],
+    "steps": [
+      "끓는 물에 굵은소금을 넣는다.",
+      "시금치를 뿌리 쪽부터 넣어 30초 정도 데친다.",
+      "곧바로 찬물에 헹궈 물기를 꼭 짠다.",
+      "국간장, 다진 마늘, 참기름을 넣고 조물조물 무친다."
+    ],
+    "principle": "데친 채소는 건져낸 뒤에도 남은 열로 계속 익습니다. 찬물에 바로 헹구면 익는 것이 멈춰서 식감과 초록색이 살아 있습니다."
+  },
+  "beats": [
+    {
+      "sec": 5,
+      "start": "keyframe",
+      "scene": "In a traditional Korean hanok courtyard, the little girl kneels on a low wooden platform next to a wide aluminum basin of clear water with a bunch of fresh dark-green spinach with pinkish roots, gently patting the spinach with a small soft pink cotton washcloth as if giving it a bath; a bright blue plastic bucket of clear cold water stands beside the basin; her brother kneels on her right, both facing the camera, the basin in the middle of the frame.",
+      "motion": "The little girl gently pats the spinach in the basin with the small pink washcloth, smiling and talking to it like she is bathing a baby doll. Her brother watches. Static camera.",
+      "speaker": "girl",
+      "line": "시금치, 목욕하자~ 뽀득뽀득.",
+      "lipsync": true
+    },
+    {
+      "sec": 5,
+      "start": "continue",
+      "motion": "The brother looks into the basin, shakes his head and points at the spinach while talking; the girl looks at him, puzzled. Both stay facing the camera. Static camera.",
+      "speaker": "boy",
+      "line": "안 돼! 시금치는 목욕 오래 하면 기운 빠진대!",
+      "lipsync": true
+    },
+    {
+      "sec": 5,
+      "start": "keyframe",
+      "scene": "In a traditional Korean hanok courtyard, the boy kneels by a wide aluminum basin of clear water holding a whole bunch of fresh dark-green spinach with pinkish roots in both hands just above the water; a bright blue plastic bucket of clear cold water stands right beside the basin; the girl watches. Basin and bucket in the middle of the frame.",
+      "motion": "The boy lifts the whole bunch of spinach out of the basin and puts all of it into the blue bucket of cold water with a small splash. The basin is left with only water. The girl watches with her mouth open. Natural motion, static camera.",
+      "speaker": "boy",
+      "line": "찬물에 퐁당!",
+      "lipsync": false
+    },
+    {
+      "sec": 5,
+      "start": "continue",
+      "motion": "Both children lean over the blue bucket and peek at the bright green spinach inside, then the girl claps her hands, giggles and talks happily; the brother grins proudly. Gentle slow push-in.",
+      "speaker": "girl",
+      "line": "우와, 초록색 됐다!",
+      "lipsync": true
+    }
+  ]
+}

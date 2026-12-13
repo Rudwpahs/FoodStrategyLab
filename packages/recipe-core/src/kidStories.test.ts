@@ -1,0 +1,68 @@
+// 아이 영상 자동 제작(tools/kid-lab/produce.py)의 이야기 파일이 원칙 1을 지키는지 확인한다:
+// 레시피 카드의 재료·분량·순서·원리는 원본(SAMPLE_RECIPES)과 글자 하나까지 같아야 한다.
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { SAMPLE_RECIPES } from './samples.ts';
+
+const dir = path.resolve(import.meta.dirname, '../../../tools/kid-lab/stories');
+const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+
+interface Beat {
+  sec: number;
+  start: 'keyframe' | 'continue';
+  scene?: string;
+  end_edit?: string;
+  motion: string;
+  speaker?: 'girl' | 'boy';
+  line?: string;
+  lipsync?: boolean;
+}
+
+describe('아이 영상 이야기 파일', () => {
+  it('하나 이상 있다', () => {
+    expect(files.length).toBeGreaterThan(0);
+  });
+
+  for (const f of files) {
+    const st = JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
+    describe(f, () => {
+      it('파일 이름과 id가 같다', () => {
+        expect(st.id).toBe(f.replace(/\.json$/, ''));
+      });
+
+      it('레시피 카드가 원본과 똑같다 (재료·분량·순서·원리)', () => {
+        const src = SAMPLE_RECIPES.find((r) => r.dishName === st.recipe.dishName);
+        expect(src, `원본에 없는 요리: ${st.recipe.dishName}`).toBeDefined();
+        expect(st.recipe.topic).toBe(src!.topic);
+        expect(st.recipe.ingredients).toEqual(src!.ingredients.map((i) => ({ name: i.name, amount: i.amount })));
+        expect(st.recipe.steps).toEqual(src!.steps);
+        expect(st.recipe.principle).toBe(src!.principle);
+      });
+
+      it('비트 규칙: 첫 비트는 그림에서 시작, 길이 3~5초, 대사는 말하는 아이 한 명', () => {
+        const beats: Beat[] = st.beats;
+        expect(beats.length).toBeGreaterThan(0);
+        expect(beats[0]!.start).toBe('keyframe');
+        for (const b of beats) {
+          expect([3, 5]).toContain(b.sec);
+          if (b.start === 'keyframe') expect(b.scene?.length ?? 0).toBeGreaterThan(20);
+          expect(b.motion.length).toBeGreaterThan(20);
+          if (b.line) expect(['girl', 'boy']).toContain(b.speaker);
+          if (b.lipsync) expect(b.line).toBeTruthy();
+        }
+      });
+
+      it('대사·화면 설명에 분량·숫자를 넣지 않는다 (분량은 카드에서만)', () => {
+        for (const b of st.beats as Beat[]) {
+          expect(b.line ?? '').not.toMatch(/\d/);
+        }
+      });
+
+      it('배경음 파일이 있다', () => {
+        const bgm = path.resolve(import.meta.dirname, `../../video/assets/bgm/${st.bgm}.mp3`);
+        expect(() => readFileSync(bgm)).not.toThrow();
+      });
+    });
+  }
+});
