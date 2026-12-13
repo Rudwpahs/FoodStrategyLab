@@ -1,0 +1,75 @@
+{
+  "id": "jeon",
+  "bgm": "ukulele",
+  "recipe": {
+    "dishName": "바삭한 김치전",
+    "topic": "왜 김치전은 금방 눅눅해질까?",
+    "ingredients": [
+      {
+        "name": "잘 익은 김치",
+        "amount": "200g"
+      },
+      {
+        "name": "부침가루",
+        "amount": "1컵"
+      },
+      {
+        "name": "찬물",
+        "amount": "3/4컵"
+      },
+      {
+        "name": "김치 국물",
+        "amount": "2큰술"
+      },
+      {
+        "name": "식용유",
+        "amount": "4큰술"
+      }
+    ],
+    "steps": [
+      "김치는 국물을 가볍게 짜고 잘게 썬다.",
+      "부치기 직전에 부침가루, 찬물, 김치 국물을 섞는다.",
+      "팬에 식용유를 넉넉히 두르고 충분히 달군다.",
+      "반죽을 얇게 펴서 앞뒤로 노릇하게 부친다.",
+      "다 부친 전은 겹치지 않게 식힘망에 올린다."
+    ],
+    "principle": "김치 속 소금이 반죽의 수분을 계속 끌어내서 시간이 지날수록 반죽이 질어집니다. 다 부친 전을 겹쳐 두면 김이 빠지지 못해 겉면이 다시 젖습니다."
+  },
+  "beats": [
+    {
+      "sec": 5,
+      "start": "keyframe",
+      "scene": "In a traditional Korean hanok courtyard, the two children sit behind a low wooden table; on the table a white plate with a tall wobbly stack of thin plate-wide red-orange kimchi pancakes with visible chopped kimchi and lacy crispy edges, and an empty round metal cooling rack next to it, both fully in frame in the middle; the girl proudly holds one more pancake above the stack; the children face the camera. No stove, no fire.",
+      "motion": "The little girl carefully places one more pancake on top of the tall pancake stack on the plate, then smiles proudly and talks with both hands up. Her brother watches. Static camera.",
+      "speaker": "girl",
+      "line": "전 탑 쌓기! 높이높이~",
+      "lipsync": true
+    },
+    {
+      "sec": 5,
+      "start": "continue",
+      "motion": "The brother gasps, shakes his head and waves both hands at the pancake stack while talking; the girl looks at him, puzzled. The plate and the cooling rack stay on the table. Static camera.",
+      "speaker": "boy",
+      "line": "안 돼! 전은 겹쳐 두면 눅눅해진대!",
+      "lipsync": true
+    },
+    {
+      "sec": 5,
+      "start": "keyframe",
+      "scene": "In a traditional Korean hanok courtyard at a low wooden table, a white plate with a short stack of four thin plate-wide red-orange kimchi pancakes and an empty round metal cooling rack next to it, both in the middle of the frame; the boy reaches for the top pancake; the girl watches.",
+      "end_edit": "Edit this photo: the white plate is now completely empty. The four red-orange kimchi pancakes lie flat on the round metal cooling rack, spread out side by side with clear gaps between them, none overlapping, none stacked. The boy points at the rack.",
+      "motion": "The boy takes the kimchi pancakes from the plate one at a time and lays each one flat on the cooling rack, side by side, not touching. The white plate stays on the table. Natural motion, static camera.",
+      "speaker": "boy",
+      "line": "한 장씩 쫙~ 펴 놓자.",
+      "lipsync": false
+    },
+    {
+      "sec": 5,
+      "start": "continue",
+      "motion": "Both children each pick up a small piece of pancake from the cooling rack and take a crunchy bite, then the girl talks happily and they look at each other with delighted faces. Gentle slow push-in.",
+      "speaker": "girl",
+      "line": "바삭바삭! 맛있다!",
+      "lipsync": true
+    }
+  ]
+}

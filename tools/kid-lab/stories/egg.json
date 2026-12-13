@@ -1,0 +1,66 @@
+{
+  "id": "egg",
+  "bgm": "pizzicato",
+  "recipe": {
+    "dishName": "반숙 달걀",
+    "topic": "삶은 달걀 껍질이 잘 안 까지는 이유는?",
+    "ingredients": [
+      {
+        "name": "달걀",
+        "amount": "4개"
+      },
+      {
+        "name": "물",
+        "amount": "달걀이 잠길 만큼"
+      },
+      {
+        "name": "얼음물",
+        "amount": "1볼"
+      }
+    ],
+    "steps": [
+      "달걀은 냉장고에서 미리 꺼내 둔다.",
+      "끓는 물에 달걀을 조심히 넣고 7분 삶는다.",
+      "건진 달걀을 바로 얼음물에 담가 식힌다.",
+      "껍질에 금을 내고 물속에서 깐다."
+    ],
+    "principle": "갓 낳은 신선한 달걀일수록 흰자가 속껍질에 단단히 붙어 있습니다. 삶은 직후 얼음물에 식히면 흰자가 수축하면서 껍질과 떨어지기 쉬워집니다."
+  },
+  "beats": [
+    {
+      "sec": 5,
+      "start": "keyframe",
+      "scene": "In a traditional Korean hanok courtyard, the two children sit behind a low wooden table; on the table a small bowl with four boiled brown eggs and a clear glass bowl of water with ice cubes, both in the middle of the frame; the girl holds one brown egg at chest height and knocks on it with one finger; the children face the camera. No stove, no fire.",
+      "motion": "The little girl knocks on the brown egg with one tiny finger and talks to it as if knocking on a door, very serious. Her brother watches. Static camera.",
+      "speaker": "girl",
+      "line": "똑똑, 달걀아. 문 열어 줘.",
+      "lipsync": true
+    },
+    {
+      "sec": 5,
+      "start": "continue",
+      "motion": "The brother giggles, shakes his head and points at the glass bowl of ice water while talking; the girl looks at him, curious, still holding the egg. Static camera.",
+      "speaker": "boy",
+      "line": "얼음물에 들어가면 옷을 잘 벗는대!",
+      "lipsync": true
+    },
+    {
+      "sec": 5,
+      "start": "keyframe",
+      "scene": "In a traditional Korean hanok courtyard at a low wooden table, the boy holds one whole boiled brown egg with both hands fully under the water inside a clear glass bowl of ice water, the girl watches; the glass bowl in the middle of the frame, close medium shot.",
+      "end_edit": "Edit this photo: the boy now holds up a whole smooth glossy white peeled boiled egg in his fingers just above the glass bowl; small brown shell flakes float in the ice water; the girl claps.",
+      "motion": "The boy peels the boiled egg under the water with his fingers, small shell flakes come off, then he lifts the whole smooth peeled egg out. The egg stays whole, no yolk. Only the boy touches the egg. Natural motion, static camera.",
+      "speaker": "boy",
+      "line": "물속에서 살살~",
+      "lipsync": false
+    },
+    {
+      "sec": 5,
+      "start": "continue",
+      "motion": "The boy holds up the smooth white peeled egg; the girl gasps with delight, claps her hands and talks happily. The egg stays whole in the boy's fingers. Gentle slow push-in.",
+      "speaker": "girl",
+      "line": "우와, 쏙 벗겨졌다!",
+      "lipsync": true
+    }
+  ]
+}
