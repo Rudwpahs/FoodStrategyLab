@@ -49,7 +49,7 @@ VW, VH = 720, 1280
 FPS_SRC, FPS_OUT = 16, 32
 CARD_S = 10
 KF_ROUNDS = 3  # 첫 그림 후보를 2장씩 최대 몇 번 만들지
-MAX_RETRY_ROUNDS = 1  # 실행 하나에서 '둘 다 불합격 → 다시 만들기'를 허용하는 횟수 (H100 비용 상한)
+MAX_RETRY_ROUNDS = 1  # 테이크 상한 = takes × (1 + 이 값). 테이크는 하나씩 만들어 합격하면 바로 멈춘다
 
 GIRL_LOCK = ("a 3-year-old Korean toddler girl with a short black bob and straight bangs, wearing a close-fitting cream "
              "ribbed knit bonnet that hugs her head, with ear flaps and a small rounded top and no pompom, its cream ties "
@@ -254,17 +254,15 @@ def keyframes(run_id: str, sid: str) -> dict:
 # ───────────────────────── 2) 영상 ─────────────────────────
 @app.function(image=gen_image, gpu="H100", volumes={MODELS: models, OUT: outputs}, secrets=[claude_secret],
               timeout=6000, memory=98304)
-def videos(run_id: str, sid: str, takes: int = 2) -> dict:
-    import imageio.v3 as iio
+def videos(jobs: list[list[str]], takes: int = 2) -> dict:
+    """jobs = [[run_id, story], ...]. 큰 영상 모델을 한 번만 올려 여러 이야기를 이어서 만든다 (올리는 데 약 220초)."""
     import torch
     from diffusers import WanImageToVideoPipeline
-    from diffusers.utils import export_to_video
     from huggingface_hub import hf_hub_download
-    from PIL import Image
 
-    rd, st, t0 = _rd(run_id), _story(sid), time.time()
-    beats = st["beats"]
-    if all((rd / f"beat{i}.mp4").exists() for i in range(len(beats))):
+    t_all = time.time()
+    jobs = [j for j in jobs if not all((_rd(j[0]) / f"beat{i}.mp4").exists() for i in range(len(_story(j[1])["beats"])))]
+    if not jobs:
         return {"skipped": True}
     pipe = WanImageToVideoPipeline.from_pretrained(VIDEO_MODEL, torch_dtype=torch.bfloat16)
     pipe.load_lora_weights(hf_hub_download(LORA_REPO, f"{LORA_DIR}/high_noise_model.safetensors"), adapter_name="fast")
@@ -272,9 +270,25 @@ def videos(run_id: str, sid: str, takes: int = 2) -> dict:
                            adapter_name="fast_2", load_into_transformer_2=True)
     pipe.set_adapters(["fast", "fast_2"], adapter_weights=[1.0, 1.0])
     pipe.enable_model_cpu_offload()
-    print(f"load {time.time() - t0:.0f}s")
+    load_s = time.time() - t_all
+    print(f"load {load_s:.0f}s")
+    done = {}
+    for run_id, sid in jobs:
+        done[run_id] = _video_story(pipe, run_id, sid, takes, load_s / len(jobs))
+    return done
+
+
+def _video_story(pipe, run_id: str, sid: str, takes: int, load_share: float) -> dict:
+    import imageio.v3 as iio
+    import torch
+    from diffusers.utils import export_to_video
+    from PIL import Image
+
+    rd, st, t0 = _rd(run_id), _story(sid), time.time()
+    beats = st["beats"]
     judge = Judge()
-    retries_left = MAX_RETRY_ROUNDS
+    max_takes = takes * (1 + MAX_RETRY_ROUNDS)  # 한 장면에 만들 수 있는 최대 테이크 (H100 비용 상한)
+    extra_takes = 0
     last = None
     picks = []
     for i, b in enumerate(beats):
@@ -286,16 +300,16 @@ def videos(run_id: str, sid: str, takes: int = 2) -> dict:
         end = Image.open(rd / f"end{i}.png").convert("RGB").resize((VW, VH)) if (rd / f"end{i}.png").exists() else None
         frames = b["sec"] * FPS_SRC + 1
         prompt = f"{GIRL_LOCK}; {BOY_LOCK}. {b['motion']} Photorealistic, hanok courtyard, winter daylight."
-        results, rounds = [], 0
-        while True:
-            for k in range(takes):
-                seed = 21 + i * 101 + (rounds * takes + k) * 7
+        results = []
+        while True:  # 한 테이크씩 만들고 바로 심사: 합격이면 멈춤 (두 번째 테이크는 필요할 때만)
+            for k in [len(results)]:
+                seed = 21 + i * 101 + k * 7
                 t = time.time()
                 kw = {"last_image": end} if end is not None else {}
                 fr = pipe(image=start, prompt=prompt, negative_prompt=NEGATIVE, height=VH, width=VW, num_frames=frames,
                           num_inference_steps=4, guidance_scale=1.0, guidance_scale_2=1.0,
                           generator=torch.Generator("cuda").manual_seed(seed), **kw).frames[0]
-                name = f"beat{i}_r{rounds}_t{k}.mp4"
+                name = f"beat{i}_t{k}.mp4"
                 export_to_video(fr, str(rd / name), fps=FPS_SRC)
                 results.append((name, fr))
                 print(f"{name} {time.time() - t:.0f}s ({'D' if end is not None else 'A'})")
@@ -303,19 +317,19 @@ def videos(run_id: str, sid: str, takes: int = 2) -> dict:
             n = len(results[0][1])
             sample = [0, n // 3, 2 * n // 3, n - 1]
             v = judge.pick(f"beat{i}", b["motion"], [[_to_img(fr[j]) for j in sample] for _, fr in results])
-            if v["ok"] or retries_left <= 0 or not judge.client:
+            if v["ok"] or len(results) >= max_takes or not judge.client:
                 break
-            retries_left -= 1
-            rounds += 1
+        extra_takes += len(results) - 1
         name, fr = results[v["best"]]
         out_path.write_bytes((rd / name).read_bytes())
         last = _to_img(fr[-1])
-        picks.append({"beat": i, "take": name, "ok": v["ok"], "mode": "D" if end is not None else "A",
+        picks.append({"beat": i, "take": name, "ok": v["ok"], "takes": len(results), "mode": "D" if end is not None else "A",
                       "problems": v.get("problems", "")})
         outputs.commit()
     (rd / "judge_videos.json").write_text(json.dumps({"notes": judge.notes, "picks": picks, "usd": judge.usd},
                                                      ensure_ascii=False))
-    _log(rd, "videos", "H100", t0, {"judge_usd": round(judge.usd, 4), "retry_rounds_used": MAX_RETRY_ROUNDS - retries_left})
+    _log(rd, "videos", "H100", t0 - load_share, {"judge_usd": round(judge.usd, 4), "extra_takes": extra_takes,
+                                                  "load_share_s": round(load_share)})
     outputs.commit()
     return {"picks": picks}
 
@@ -428,7 +442,9 @@ def lipsync(run_id: str, sid: str) -> dict:
     from huggingface_hub import hf_hub_download
 
     rd, st, t0 = _rd(run_id), _story(sid), time.time()
-    if (rd / "lipsync.json").exists():
+    report = json.loads((rd / "lipsync.json").read_text()) if (rd / "lipsync.json").exists() else {}
+    todo = [i for i, b in enumerate(st["beats"]) if b.get("line") and b.get("lipsync") and str(i) not in report]
+    if not todo:
         return {"skipped": True}
     vinfo = json.loads((rd / "voices.json").read_text())
     ls = "/LatentSync"
@@ -454,10 +470,8 @@ def lipsync(run_id: str, sid: str) -> dict:
 
     work = Path("/tmp/lip")
     work.mkdir(exist_ok=True)
-    report = {}
-    for i, b in enumerate(st["beats"]):
-        if not (b.get("line") and b.get("lipsync")):
-            continue
+    for i in todo:
+        b = st["beats"][i]
         n, sec = f"b{i}", b["sec"]
         try:
             off_ms = int(vinfo[str(i)]["offset"] * 1000)
@@ -756,6 +770,31 @@ def compose(run_id: str, sid: str) -> dict:
 
 
 @app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
+def clone_run(src: str, dst: str, beats: list[int]) -> dict:
+    """이전 실행을 복사하되 다시 만들 장면(첫 그림·끝 그림·영상·입 모양)과 완성본·비용 기록은 뺀다."""
+    import re
+    import shutil
+
+    s, d = Path(f"{OUT}/runs/{src}"), Path(f"{OUT}/runs/{dst}")
+    if not s.exists():
+        raise FileNotFoundError(src)
+    if d.exists():
+        return {"exists": True}
+    d.mkdir(parents=True)
+    pat = re.compile(r"^(kf|end|beat)(" + "|".join(map(str, beats)) + r")[_.]")
+    kept = []
+    for f in s.iterdir():
+        if f.is_file() and not pat.match(f.name) and not f.name.startswith(("cost_", "kids_", "summary", "judge_")):
+            shutil.copy2(f, d / f.name)
+            kept.append(f.name)
+    if (d / "lipsync.json").exists():
+        rep = json.loads((d / "lipsync.json").read_text())
+        (d / "lipsync.json").write_text(json.dumps({k: v for k, v in rep.items() if int(k) not in beats}, indent=1))
+    outputs.commit()
+    return {"kept": sorted(kept)}
+
+
+@app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
 def fetch(run_id: str, names: list[str]) -> dict[str, bytes]:
     rd = Path(f"{OUT}/runs/{run_id}")
     got = {}
@@ -767,22 +806,38 @@ def fetch(run_id: str, names: list[str]) -> dict[str, bytes]:
 
 
 @app.local_entrypoint()
-def main(story: str = "spinach", run_id: str = "", takes: int = 2, lipsync_on: bool = True):
-    run_id = run_id or f"{story}-{time.strftime('%Y%m%d-%H%M%S')}"
+def main(story: str = "spinach", run_id: str = "", takes: int = 2, lipsync_on: bool = True,
+         redo_from: str = "", redo_beats: str = ""):
+    """story는 쉼표로 여러 편 (예: spinach,jeon,egg) — 영상 모델을 한 번만 올려 묶어 만든다.
+    redo_from + redo_beats: 이전 실행에서 고른 장면만 다시 (예: --redo-from spinach-49181374429 --redo-beats 1,2,3)."""
+    stories = [x.strip() for x in story.split(",") if x.strip()]
+    base = run_id or time.strftime("%Y%m%d-%H%M%S")
+    runs = {sid: (base if len(stories) == 1 and run_id else f"{sid}-{base}") for sid in stories}
+    if redo_from:
+        if len(stories) != 1:
+            raise SystemExit("--redo-from은 이야기 하나만")
+        beats = [int(x) for x in redo_beats.split(",") if x.strip()]
+        print("clone", clone_run.remote(redo_from, runs[stories[0]], beats))
     out = Path(os.environ.get("KIDLAB_OUT", "kidlab-out"))
     out.mkdir(parents=True, exist_ok=True)
-    print("run", run_id)
-    v = voices.spawn(run_id, story)  # 목소리는 그림·영상과 따로 (동시에)
-    print("keyframes", keyframes.remote(run_id, story))
-    print("videos", videos.remote(run_id, story, takes))
-    print("voices", v.get())
-    if lipsync_on:
-        print("lipsync", lipsync.remote(run_id, story))
-    summary = compose.remote(run_id, story)
-    print(json.dumps(summary, ensure_ascii=False, indent=1))
-    spec = json.loads((HERE / "stories" / f"{story}.json").read_text())
-    kfs = [f"kf{i}.png" for i, b in enumerate(spec["beats"]) if b["start"] == "keyframe"]
-    names = [summary["final"], "summary.json", *kfs, "cast/ref_girl.wav", "cast/ref_boy.wav"]
-    for n, b in fetch.remote(run_id, names).items():
-        (out / Path(n).name).write_bytes(b)
-        print("saved", out / Path(n).name, len(b))
+    print("runs", runs)
+    vs = [voices.spawn(runs[sid], sid) for sid in stories]  # 목소리는 그림·영상과 따로 (동시에)
+    for sid, r in zip(stories, keyframes.map([runs[s] for s in stories], stories)):
+        print("keyframes", sid, r)
+    print("videos", videos.remote([[runs[sid], sid] for sid in stories], takes))
+    for v in vs:
+        print("voices", v.get())
+    for sid in stories:
+        run = runs[sid]
+        if lipsync_on:
+            print("lipsync", lipsync.remote(run, sid))
+        summary = compose.remote(run, sid)
+        print(json.dumps(summary, ensure_ascii=False, indent=1))
+        spec = json.loads((HERE / "stories" / f"{sid}.json").read_text())
+        kfs = [f"kf{i}.png" for i, b in enumerate(spec["beats"]) if b["start"] == "keyframe"]
+        names = [summary["final"], "summary.json", *kfs]
+        for n, b in fetch.remote(run, names).items():
+            p = out / run / Path(n).name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(b)
+            print("saved", p, len(b))

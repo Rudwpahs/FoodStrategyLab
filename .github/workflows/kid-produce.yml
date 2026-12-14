@@ -1,6 +1,6 @@
 name: Kid produce (auto video)
 
-# 아이 영상 자동 제작: 이야기 파일 하나(tools/kid-lab/stories/<id>.json) → 완성 영상 하나 (tools/kid-lab/produce.py).
+# 아이 영상 자동 제작: 이야기 파일(tools/kid-lab/stories/<id>.json, 쉼표로 여러 편) → 완성 영상 (tools/kid-lab/produce.py).
 # 사람이 고르는 단계 없이 그림 → 영상 → 목소리 → 립싱크 → 합성 → 자동 품질 검사까지 한 번에.
 # 먼저 이번 달 Modal 무료 크레딧을 확인하고, 모자라면 시작하지 않는다 (지출 한도 $0이라 청구는 원래 안 되지만,
 # 크레딧을 다 쓰면 스튜디오 웹·목소리 서버도 멈추므로 남겨 둘 몫을 지킨다).
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       story:
-        description: '이야기 파일 이름 (tools/kid-lab/stories/<이름>.json)'
+        description: '이야기 파일 이름 (tools/kid-lab/stories/<이름>.json). 쉼표로 여러 편을 묶으면 영상 모델을 한 번만 올려 더 쌈 (예: spinach,jeon,egg)'
         required: true
         default: 'spinach'
       run_id:
@@ -26,6 +26,14 @@ on:
         description: '립싱크 (true/false)'
         required: false
         default: 'true'
+      redo_from:
+        description: '이전 실행 이름 — 고른 장면만 다시 만들 때 (이야기 하나만)'
+        required: false
+        default: ''
+      redo_beats:
+        description: '다시 만들 장면 번호, 0부터 (예: 1,2,3). 이어지는 뒤 장면도 같이 넣을 것'
+        required: false
+        default: ''
       reserve:
         description: '스튜디오용으로 남겨 둘 무료 크레딧 (달러)'
         required: false
@@ -47,6 +55,8 @@ jobs:
       TAKES: ${{ github.event.inputs.takes }}
       LIPSYNC: ${{ github.event.inputs.lipsync }}
       RESERVE: ${{ github.event.inputs.reserve }}
+      REDO_FROM: ${{ github.event.inputs.redo_from }}
+      REDO_BEATS: ${{ github.event.inputs.redo_beats }}
       KIDLAB_OUT: kidlab-out
     steps:
       - uses: actions/checkout@v4
@@ -55,15 +65,18 @@ jobs:
           python-version: '3.12'
       - run: pip install -q modal==1.6.4
       - name: 이야기 파일 확인
-        run: test -f "tools/kid-lab/stories/${STORY}.json"
+        run: for s in ${STORY//,/ }; do test -f "tools/kid-lab/stories/$s.json"; done
       - name: 예산 확인 (무료 크레딧)
-        run: python3 tools/kid-lab/budget_check.py --videos 1 --reserve "${RESERVE:-5}"
+        run: python3 tools/kid-lab/budget_check.py --videos "$(echo "$STORY" | tr ',' '\n' | grep -c .)" --reserve "${RESERVE:-5}"
       - name: 제작
         run: |
-          RID="${RUN_ID:-${STORY}-${{ github.run_id }}}"
+          RID="${RUN_ID:-${{ github.run_id }}}"
+          case "$STORY" in *,*) ;; *) RID="${RUN_ID:-${STORY}-${{ github.run_id }}}" ;; esac
+          REDO=()
+          [ -n "$REDO_FROM" ] && REDO=(--redo-from "$REDO_FROM" --redo-beats "$REDO_BEATS")
           FLAG="--lipsync-on"
           [ "${LIPSYNC}" = "false" ] && FLAG="--no-lipsync-on"
-          modal run tools/kid-lab/produce.py --story "$STORY" --run-id "$RID" --takes "${TAKES:-2}" $FLAG
+          modal run tools/kid-lab/produce.py --story "$STORY" --run-id "$RID" --takes "${TAKES:-2}" $FLAG "${REDO[@]}"
       - name: 사용량 (제작 뒤)
         if: always()
         run: modal billing summary --for "this month" || true
