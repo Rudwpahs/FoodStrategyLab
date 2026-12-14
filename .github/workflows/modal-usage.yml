@@ -30,7 +30,8 @@ jobs:
           modal billing report --for "this month" --resolution d --json > usage-this-month.json || true
           modal billing report --for "last month" --resolution d --json > usage-last-month.json || true
           modal billing summary --for "this month" --json > summary-this-month.json || true
-          modal app list --json > apps.json || true
+          modal billing report --for "this month" --resolution h --json > usage-hourly-this-month.json || true
+          modal billing report --for "last month" --resolution h --json > usage-hourly-last-month.json || true
       - uses: actions/upload-artifact@v4
         with:
           name: modal-usage-${{ github.run_id }}
