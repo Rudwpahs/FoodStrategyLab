@@ -25,6 +25,16 @@ jobs:
         run: modal billing summary --for "this month" --json || true
       - name: 이번 달 자원별 (하루 단위)
         run: modal billing report --for "this month" --resolution d --show-resources || true
+      - name: 날짜·앱별 사용량 (JSON, 크레딧 타임라인 위젯이 읽는 형태)
+        run: |
+          modal billing report --for "this month" --resolution d --json > usage-this-month.json || true
+          modal billing report --for "last month" --resolution d --json > usage-last-month.json || true
+          modal billing summary --for "this month" --json > summary-this-month.json || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modal-usage-${{ github.run_id }}
+          path: '*.json'
+          if-no-files-found: ignore
       - name: 지난달 요약
         run: modal billing summary --for "last month" || true
       - name: 지난달 자원별
