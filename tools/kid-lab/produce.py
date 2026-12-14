@@ -47,7 +47,8 @@ JUDGE_PRICE = (4.0, 20.0)  # 달러 / 백만 토큰 (입력, 출력) — apps/st
 GPU_PER_S = {"H100": 0.001192, "L40S": 0.000542, "L4": 0.000206, "CPU": 0.00006}
 VW, VH = 720, 1280
 FPS_SRC, FPS_OUT = 16, 32
-CARD_S = 10
+CARD_S = 10  # 이야기 파일의 card_sec이 있으면 그 값
+DEFAULT_SETTING = "hanok courtyard, winter daylight"
 KF_ROUNDS = 3  # 첫 그림 후보를 2장씩 최대 몇 번 만들지
 MAX_RETRY_ROUNDS = 1  # 테이크 상한 = takes × (1 + 이 값). 테이크는 하나씩 만들어 합격하면 바로 멈춘다
 
@@ -182,7 +183,7 @@ class Judge:
             "Check each candidate strictly: the right child does the action; both children look like the reference "
             "(same faces, same hats and clothes, hats keep their size); every object named is present and does not "
             "vanish, multiply, melt or change shape; hands and fingers look natural; no extra people, limbs or "
-            "floating objects; nothing scary or unsafe. Score each candidate 0-10. A candidate is usable only if it "
+            "floating objects (an adult's hands and forearms are fine only when the task mentions them); nothing scary or unsafe. Score each candidate 0-10. A candidate is usable only if it "
             "has no clear defect a viewer would notice. Reply with JSON only: "
             '{"scores": [..], "best": <index>, "ok": <true if the best one is usable>, "problems": "<short note>"}')})
         try:
@@ -299,7 +300,7 @@ def _video_story(pipe, run_id: str, sid: str, takes: int, load_share: float) -> 
         start = (last if b["start"] == "continue" else Image.open(rd / f"kf{i}.png").convert("RGB")).resize((VW, VH))
         end = Image.open(rd / f"end{i}.png").convert("RGB").resize((VW, VH)) if (rd / f"end{i}.png").exists() else None
         frames = b["sec"] * FPS_SRC + 1
-        prompt = f"{GIRL_LOCK}; {BOY_LOCK}. {b['motion']} Photorealistic, hanok courtyard, winter daylight."
+        prompt = f"{GIRL_LOCK}; {BOY_LOCK}. {b['motion']} Photorealistic, {st.get('setting', DEFAULT_SETTING)}."
         results = []
         while True:  # 한 테이크씩 만들고 바로 심사: 합격이면 멈춤 (두 번째 테이크는 필요할 때만)
             for k in [len(results)]:
@@ -389,7 +390,7 @@ def voices(run_id: str, sid: str, takes: int = 3) -> dict:
                           "speech": round(speech, 3), "dur": round(len(wav) / sr, 3), "fits": fits})
         best = max(cands, key=lambda c: (c["fits"], c["score"], -abs(c["speech"] - np.median([x["speech"] for x in cands]))))
         shutil.copy(rd / best["file"], rd / f"line{i}.wav")
-        info[str(i)] = {**best, "candidates": cands, "offset": round(max(0.05, 0.5 - best["lead"]), 3)}
+        info[str(i)] = {**best, "candidates": cands, "offset": round(max(0.05, (0.25 if b["sec"] <= 3 else 0.5) - best["lead"]), 3)}
         print(i, json.dumps(best, ensure_ascii=False))
     (rd / "voices.json").write_text(json.dumps(info, ensure_ascii=False, indent=1))
     _log(rd, "voices", "L4", t0)
@@ -654,7 +655,8 @@ def compose(run_id: str, sid: str) -> dict:
 
     starts = np.cumsum([0] + [b["sec"] for b in beats])
     scene_s = float(starts[-1])
-    total = scene_s + CARD_S
+    card_s = st.get("card_sec", CARD_S)
+    total = scene_s + card_s
     w = rd / "compose"
     w.mkdir(exist_ok=True)
     label_png(w / "label.png")
@@ -685,7 +687,7 @@ def compose(run_id: str, sid: str) -> dict:
         lines.append((i, float(starts[i]) + vi["offset"], rd / f"line{i}.wav"))
     ff(*inputs, "-filter_complex", fc.rstrip(";"), "-map", f"[{cur}]", "-c:v", "libx264", "-pix_fmt", "yuv420p",
        "-r", str(FPS_OUT), "-t", f"{scene_s}", str(w / "scenes.mp4"))
-    ff("-loop", "1", "-i", str(w / "card.png"), "-t", str(CARD_S), "-vf", f"fps={FPS_OUT},format=yuv420p",
+    ff("-loop", "1", "-i", str(w / "card.png"), "-t", str(card_s), "-vf", f"fps={FPS_OUT},format=yuv420p",
        "-c:v", "libx264", "-r", str(FPS_OUT), str(w / "card.mp4"))
     (w / "list.txt").write_text(f"file '{w}/scenes.mp4'\nfile '{w}/card.mp4'\n")
     ff("-f", "concat", "-safe", "0", "-i", str(w / "list.txt"), "-c", "copy", str(w / "video_only.mp4"))
