@@ -48,7 +48,8 @@ GPU_PER_S = {"H100": 0.001192, "L40S": 0.000542, "L4": 0.000206, "CPU": 0.00006}
 VW, VH = 720, 1280
 FPS_SRC, FPS_OUT = 16, 32
 CARD_S = 10
-MAX_RETRY_ROUNDS = 2  # 실행 하나에서 '둘 다 불합격 → 다시 만들기'를 허용하는 횟수 (H100 비용 상한)
+KF_ROUNDS = 3  # 첫 그림 후보를 2장씩 최대 몇 번 만들지
+MAX_RETRY_ROUNDS = 1  # 실행 하나에서 '둘 다 불합격 → 다시 만들기'를 허용하는 횟수 (H100 비용 상한)
 
 GIRL_LOCK = ("a 3-year-old Korean toddler girl with a short black bob and straight bangs, wearing a close-fitting cream "
              "ribbed knit bonnet that hugs her head, with ear flaps and a small rounded top and no pompom, its cream ties "
@@ -101,7 +102,7 @@ lip_image = (
 compose_image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("ffmpeg", "curl")
-    .pip_install("pillow", "numpy", "faster-whisper==1.1.1")
+    .pip_install("pillow", "numpy", "requests", "faster-whisper==1.1.1")
     # 자막 글꼴: Pretendard 1.3.9 (OFL, 스튜디오 영상과 같은 판)
     .run_commands("mkdir -p /fonts && curl -sL https://registry.npmjs.org/pretendard/-/pretendard-1.3.9.tgz "
                   "| tar xz -C /tmp && cp /tmp/package/dist/public/static/Pretendard-*.otf /fonts/")
@@ -223,10 +224,15 @@ def keyframes(run_id: str, sid: str) -> dict:
 
     for i in todo:
         b = st["beats"][i]
-        cands = [gen(f"{WHO} {b['scene']} Medium shot, 50mm lens. {REALISM}", refs, 1000 + i * 10 + k) for k in range(2)]
-        for k, c in enumerate(cands):
-            c.save(rd / f"kf{i}_c{k}.png")
-        v = judge.pick(f"keyframe{i}", b["scene"], [[c] for c in cands])
+        cands = []
+        for rnd in range(KF_ROUNDS):  # 그림은 싸므로 불합격이면 한 판 더 (L40S 몇 초)
+            for k in range(2):
+                c = gen(f"{WHO} {b['scene']} Medium shot, 50mm lens. {REALISM}", refs, 1000 + i * 10 + rnd * 2 + k)
+                c.save(rd / f"kf{i}_c{len(cands)}.png")
+                cands.append(c)
+            v = judge.pick(f"keyframe{i}", b["scene"], [[c] for c in cands])
+            if v["ok"] or not judge.client:
+                break
         cands[v["best"]].save(rd / f"kf{i}.png")
         if b.get("end_edit"):
             start = cands[v["best"]]
