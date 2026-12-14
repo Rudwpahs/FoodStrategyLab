@@ -85,6 +85,7 @@ voice_image = (
                  "faster-whisper==1.1.1", "numpy")
     .env({"HF_HUB_ENABLE_HF_TRANSFER": "1", "HF_HOME": f"{MODELS}/hf"})
     .add_local_dir(HERE / "stories", "/stories")
+    .add_local_dir(HERE / "cast", "/cast")
 )
 lip_image = (
     modal.Image.debian_slim(python_version="3.11")
@@ -341,11 +342,11 @@ def voices(run_id: str, sid: str, takes: int = 3) -> dict:
         return {"skipped": True}
     cast = Path(f"{OUT}/cast")
     cast.mkdir(exist_ok=True)
-    for who in ("girl", "boy"):  # 고정 기준 녹음 (사용자 선택 동생 B·오빠 B, 2026-12-02). 한 번 cast/로 옮겨 둔다
-        if not (cast / f"ref_{who}.wav").exists():
-            if not Path(f"{OUT}/ref_{who}.wav").exists():
-                raise RuntimeError(f"기준 녹음 ref_{who}.wav가 저장소에 없어요")
-            shutil.copy(f"{OUT}/ref_{who}.wav", cast / f"ref_{who}.wav")
+    for who in ("girl", "boy"):  # 고정 기준 녹음 (사용자 선택 동생 B·오빠 B, 2026-12-02). 저장소 tools/kid-lab/cast가 원본
+        src = Path(f"/cast/ref_{who}.wav")
+        if not src.exists():
+            raise RuntimeError(f"기준 녹음 tools/kid-lab/cast/ref_{who}.wav가 없어요")
+        shutil.copy(src, cast / f"ref_{who}.wav")
     model = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
     sr = model.tts_model.sample_rate
     asr = WhisperModel("small", device="cpu", compute_type="int8", download_root=f"{MODELS}/whisper")
@@ -734,8 +735,8 @@ def compose(run_id: str, sid: str) -> dict:
     for k, v in lip.items():
         if not v.get("used"):
             warn.append(f"{int(k) + 1}번 장면 립싱크 안 씀 ({v.get('error') or '동기 점수가 나아지지 않음'})")
-    costs = [json.loads(p.read_text()) for p in sorted(rd.glob("cost_*.json"))]
     _log(rd, "compose", "CPU", t0)
+    costs = [json.loads(p.read_text()) for p in sorted(rd.glob("cost_*.json")) if p.name != "cost_compose.json"]
     costs.append(json.loads((rd / "cost_compose.json").read_text()))
     gpu_usd = sum(c["est_usd"] for c in costs)
     judge_usd = sum(c.get("judge_usd", 0) for c in costs)
