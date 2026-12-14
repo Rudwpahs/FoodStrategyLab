@@ -47,8 +47,9 @@
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "In a cozy traditional Korean hanok kitchen with dark wooden beams, a low wooden table and warm window daylight, close-up of an adult's hands and forearms in beige knit sleeves putting a bunch of fresh spinach root end first into a stainless pot of bubbling water on an electric induction cooktop; the two children watch from a safe distance behind the low table in the background.",
-      "motion": "An adult's hands lower the spinach root end first into the bubbling water in the pot; the children watch from behind the table, eyes wide. The adult's hands and forearms are expected in this shot. Static camera.",
+      "no_kids": true,
+      "scene": "In a cozy traditional Korean hanok kitchen, close-up of a stainless pot of bubbling water on an electric induction cooktop; an adult's hands and forearms in beige knit sleeves hold a bunch of fresh dark-green spinach by the leaves and lower it root end first into the water.",
+      "motion": "An adult's hands lower the bunch of spinach root end first into the bubbling water in the pot, then let go so the green leaves sink in. Only the adult's hands and forearms appear; no children in the shot. Static close-up camera.",
       "speaker": "boy",
       "line": "뿌리부터 퐁당!",
       "lipsync": false

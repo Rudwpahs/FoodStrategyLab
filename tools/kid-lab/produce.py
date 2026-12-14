@@ -221,7 +221,8 @@ def keyframes(run_id: str, sid: str) -> dict:
     refs = judge.refs
 
     def gen(prompt, imgs, seed):
-        return pipe(prompt=prompt, image=imgs, height=VH, width=VW, guidance_scale=1.0, num_inference_steps=4,
+        kw = {"image": imgs} if imgs else {}
+        return pipe(prompt=prompt, **kw, height=VH, width=VW, guidance_scale=1.0, num_inference_steps=4,
                     generator=torch.Generator("cuda").manual_seed(seed)).images[0]
 
     for i in todo:
@@ -229,10 +230,16 @@ def keyframes(run_id: str, sid: str) -> dict:
         cands = []
         for rnd in range(KF_ROUNDS):  # 그림은 싸므로 불합격이면 한 판 더 (L40S 몇 초)
             for k in range(2):
-                c = gen(f"{WHO} {b['scene']} Medium shot, 50mm lens. {REALISM}", refs, 1000 + i * 10 + rnd * 2 + k)
+                if b.get("no_kids"):  # 불·끓는 물 장면: 아이 없이 (아이 기준 그림도 넣지 않음)
+                    c = gen(f"{b['scene']} No children anywhere in the shot. Close-up, 50mm lens. {REALISM}", None,
+                            1000 + i * 10 + rnd * 2 + k)
+                else:
+                    c = gen(f"{WHO} {b['scene']} Medium shot, 50mm lens. {REALISM}", refs, 1000 + i * 10 + rnd * 2 + k)
                 c.save(rd / f"kf{i}_c{len(cands)}.png")
                 cands.append(c)
-            v = judge.pick(f"keyframe{i}", b["scene"], [[c] for c in cands])
+            task = b["scene"] + (" This shot must contain no children at all; skip the reference-sheet checks."
+                                 if b.get("no_kids") else "")
+            v = judge.pick(f"keyframe{i}", task, [[c] for c in cands])
             if v["ok"] or not judge.client:
                 break
         cands[v["best"]].save(rd / f"kf{i}.png")
@@ -300,7 +307,8 @@ def _video_story(pipe, run_id: str, sid: str, takes: int, load_share: float) -> 
         start = (last if b["start"] == "continue" else Image.open(rd / f"kf{i}.png").convert("RGB")).resize((VW, VH))
         end = Image.open(rd / f"end{i}.png").convert("RGB").resize((VW, VH)) if (rd / f"end{i}.png").exists() else None
         frames = b["sec"] * FPS_SRC + 1
-        prompt = f"{GIRL_LOCK}; {BOY_LOCK}. {b['motion']} Photorealistic, {st.get('setting', DEFAULT_SETTING)}."
+        cast = "No children in the shot" if b.get("no_kids") else f"{GIRL_LOCK}; {BOY_LOCK}"
+        prompt = f"{cast}. {b['motion']} Photorealistic, {st.get('setting', DEFAULT_SETTING)}."
         results = []
         while True:  # 한 테이크씩 만들고 바로 심사: 합격이면 멈춤 (두 번째 테이크는 필요할 때만)
             for k in [len(results)]:
@@ -317,7 +325,7 @@ def _video_story(pipe, run_id: str, sid: str, takes: int, load_share: float) -> 
                 outputs.commit()
             n = len(results[0][1])
             sample = [0, n // 3, 2 * n // 3, n - 1]
-            v = judge.pick(f"beat{i}", b["motion"], [[_to_img(fr[j]) for j in sample] for _, fr in results])
+            v = judge.pick(f"beat{i}", b["motion"] + (" Skip the reference-sheet checks." if b.get("no_kids") else ""), [[_to_img(fr[j]) for j in sample] for _, fr in results])
             if v["ok"] or len(results) >= max_takes or not judge.client:
                 break
         extra_takes += len(results) - 1
