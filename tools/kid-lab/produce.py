@@ -822,7 +822,7 @@ def main(story: str = "spinach", run_id: str = "", takes: int = 2, lipsync_on: b
     out.mkdir(parents=True, exist_ok=True)
     print("runs", runs)
     vs = [voices.spawn(runs[sid], sid) for sid in stories]  # 목소리는 그림·영상과 따로 (동시에)
-    for sid, r in zip(stories, keyframes.map([runs[s] for s in stories], stories)):
+    for sid, r in zip(stories, list(keyframes.map([runs[s] for s in stories], stories))):
         print("keyframes", sid, r)
     print("videos", videos.remote([[runs[sid], sid] for sid in stories], takes))
     for v in vs:
