@@ -28,39 +28,75 @@
   },
   "beats": [
     {
-      "sec": 5,
+      "sec": 3,
       "start": "keyframe",
-      "scene": "In a traditional Korean hanok courtyard, the two children sit behind a low wooden table; on the table a small bowl with four boiled brown eggs and a clear glass bowl of water with ice cubes, both in the middle of the frame; the girl holds one brown egg at chest height and knocks on it with one finger; the children face the camera. No stove, no fire.",
-      "motion": "The little girl knocks on the brown egg with one tiny finger and talks to it as if knocking on a door, very serious. Her brother watches. Static camera.",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; a clear glass bowl of ice water with a few white boiled eggs bobbing in it sits on the table in front of them; both children lean over the bowl, peering in with wide amazed eyes.",
+      "motion": "Both children lean closer to the bowl of ice water, the girl points at the floating eggs with a delighted gasp, the boy giggles. Quick lively motion, static camera.",
       "speaker": "girl",
-      "line": "똑똑, 달걀아. 문 열어 줘.",
-      "lipsync": true
+      "line": "달걀이 수영해!",
+      "lipsync": true,
+      "sticker": "동동동",
+      "sfx": "pop"
     },
     {
-      "sec": 5,
-      "start": "continue",
-      "motion": "The brother giggles, shakes his head and points at the glass bowl of ice water while talking; the girl looks at him, curious, still holding the egg. Static camera.",
-      "speaker": "boy",
-      "line": "얼음물에 들어가면 옷을 잘 벗는대!",
-      "lipsync": true
-    },
-    {
-      "sec": 5,
+      "sec": 3,
       "start": "keyframe",
-      "scene": "In a traditional Korean hanok courtyard at a low wooden table, the boy holds one whole boiled brown egg with both hands fully under the water inside a clear glass bowl of ice water, the girl watches; the glass bowl in the middle of the frame, close medium shot.",
-      "end_edit": "Edit this photo: the boy now holds up a whole smooth glossy white peeled boiled egg in his fingers just above the glass bowl; small brown shell flakes float in the ice water; the girl claps.",
-      "motion": "The boy peels the boiled egg under the water with his fingers, small shell flakes come off, then he lifts the whole smooth peeled egg out. The egg stays whole, no yolk. Only the boy touches the egg. Natural motion, static camera.",
+      "no_kids": true,
+      "scene": "Close-up at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight: an adult's hand in a cream sleeve lifts a white egg out of a small pot on a portable induction cooktop with a slotted spoon. Only the adult's hand and forearm are visible.",
+      "motion": "The adult's hand lifts the egg in the slotted spoon up and out of frame. Steady close-up, static camera.",
       "speaker": "boy",
-      "line": "물속에서 살살~",
-      "lipsync": false
+      "line": "살살 건져야 해!",
+      "lipsync": false,
+      "sticker": "살살 건지기",
+      "sfx": "whoosh"
     },
     {
-      "sec": 5,
-      "start": "continue",
-      "motion": "The boy holds up the smooth white peeled egg; the girl gasps with delight, claps her hands and talks happily. The egg stays whole in the boy's fingers. Gentle slow push-in.",
+      "sec": 3,
+      "start": "keyframe",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the boy holds one white boiled egg in both hands close to his face and taps it extremely gently with one fingertip, squinting with a scared, careful face; the girl watches him, unimpressed.",
+      "motion": "The boy taps the egg very softly with one fingertip again and again, flinching each time, while his sister watches with a flat face. Static camera.",
+      "speaker": "boy",
+      "line": "살살… 살살…",
+      "lipsync": true,
+      "sticker": "톡… 톡…",
+      "sfx": "pop"
+    },
+    {
+      "sec": 3,
+      "start": "keyframe",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the girl presses a white boiled egg flat under her palm on the table with a determined face, ready to roll it; the boy beside her still holds his egg up to his face.",
+      "motion": "The girl rolls the egg back and forth on the table under her palm with a firm, determined face; the boy turns to stare at her. Static camera.",
       "speaker": "girl",
-      "line": "우와, 쏙 벗겨졌다!",
-      "lipsync": true
+      "line": "데굴데굴~",
+      "lipsync": true,
+      "sticker": "데굴데굴",
+      "sfx": "boing"
+    },
+    {
+      "sec": 3,
+      "start": "keyframe",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the girl proudly holds up one perfectly peeled, shiny smooth white egg toward the camera with a big grin; next to her the boy holds his still unpeeled egg with only a tiny crack, mouth wide open in shock.",
+      "motion": "The girl lifts her shiny peeled egg a little higher with a proud grin, and the boy's jaw drops as he looks from her egg to his own. Static camera.",
+      "speaker": "boy",
+      "line": "어떻게 한 거야?",
+      "lipsync": true,
+      "sticker": "반질반질!",
+      "sfx": "ding"
+    },
+    {
+      "sec": 3,
+      "start": "keyframe",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; on a small white plate between them lies a boiled egg cut in half showing a glossy, soft, jammy orange yolk; both children lean in close with sparkling, amazed eyes and open mouths.",
+      "motion": "Both children lean in toward the halved egg with amazed faces, then look at each other and break into happy giggles. Gentle slow push-in.",
+      "speaker": "girl",
+      "line": "노른자가 말랑해!",
+      "lipsync": true,
+      "sticker": "우와~",
+      "sfx": "ding"
     }
-  ]
+  ],
+  "setting": "cozy traditional Korean hanok kitchen, warm window daylight, quick lively motion",
+  "card_sec": 6,
+  "ab": true,
+  "title": "달걀 까기 대결"
 }
