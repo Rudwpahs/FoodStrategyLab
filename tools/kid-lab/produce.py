@@ -348,9 +348,30 @@ def _norm(s: str) -> str:
     return "".join(ch for ch in s if ch.isalnum())
 
 
+def _hear(asr, x16, line: str) -> tuple[str, float]:
+    """짧은 대사 받아쓰기. 같은 소리도 자르는 방식에 따라 다르게 들린다
+    (시금치 v3: 그대로 자르면 '우리부터·써?', 앞뒤에 1초 쉼을 붙이면 '쏙!').
+    그대로·쉼 붙여 두 번 듣고 대사와 더 가까운 쪽을 쓴다: 둘 다 틀리면 진짜 발음 문제."""
+    import difflib
+
+    import numpy as np
+
+    pad = np.zeros(16000, np.float32)
+    best = ("", -1.0)
+    for x in (x16, np.concatenate([pad, x16.astype(np.float32), pad])):
+        heard = "".join(s.text for s in asr.transcribe(x, language="ko", beam_size=5)[0]).strip()
+        sc = difflib.SequenceMatcher(None, _norm(heard), _norm(line)).ratio()
+        if sc > best[1]:
+            best = (heard, sc)
+    return best
+
+
+VOICE_OK = 0.9  # 받아쓰기가 이만큼 맞으면 합격
+VOICE_EXTRA_CFG = [2.5, 1.6, 3.0, 2.0]  # 불합격이면 말투 세기를 바꿔 가며 더 만든다 (최대 4판, L4 한 판 몇 초)
+
+
 @app.function(image=voice_image, gpu="L4", volumes={MODELS: models, OUT: outputs}, timeout=1800)
 def voices(run_id: str, sid: str, takes: int = 3) -> dict:
-    import difflib
     import shutil
 
     import numpy as np
@@ -361,7 +382,9 @@ def voices(run_id: str, sid: str, takes: int = 3) -> dict:
     from voxcpm import VoxCPM
 
     rd, st, t0 = _rd(run_id), _story(sid), time.time()
-    if (rd / "voices.json").exists():
+    info = json.loads((rd / "voices.json").read_text()) if (rd / "voices.json").exists() else {}
+    todo = [i for i, b in enumerate(st["beats"]) if b.get("line") and str(i) not in info]
+    if not todo:
         return {"skipped": True}
     cast = Path(f"{OUT}/cast")
     cast.mkdir(exist_ok=True)
@@ -373,33 +396,34 @@ def voices(run_id: str, sid: str, takes: int = 3) -> dict:
     model = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
     sr = model.tts_model.sample_rate
     asr = WhisperModel("small", device="cpu", compute_type="int8", download_root=f"{MODELS}/whisper")
-    info = {}
-    for i, b in enumerate(st["beats"]):
-        if not b.get("line"):
-            continue
+    for i in todo:
+        b = st["beats"][i]
         cands = []
-        for k in range(takes):
+        plan = [2.0] * takes + VOICE_EXTRA_CFG
+        for k, cfg in enumerate(plan):
+            if k >= takes and any(c["fits"] and c["score"] >= VOICE_OK for c in cands):
+                break  # 합격한 판이 있으면 더 만들지 않는다
             wav = model.generate(text=b["line"], reference_wav_path=str(cast / f"ref_{b['speaker']}.wav"),
-                                 cfg_value=2.0, inference_timesteps=10, max_len=min(4096, max(256, len(b["line"]) * 6)))
+                                 cfg_value=cfg, inference_timesteps=10, max_len=min(4096, max(256, len(b["line"]) * 6)))
             wav = np.asarray(wav, dtype=np.float32)
             p = rd / f"line{i}_t{k}.wav"
             sf.write(p, wav, sr)
             x16 = AF.resample(torch.from_numpy(wav), sr, 16000).numpy()
-            segs, _ = asr.transcribe(x16, language="ko", beam_size=5)
-            heard = "".join(s.text for s in segs).strip()
-            score = difflib.SequenceMatcher(None, _norm(heard), _norm(b["line"])).ratio()
+            heard, score = _hear(asr, x16, b["line"])
             db = 20 * np.log10(np.sqrt(np.convolve(wav ** 2, np.ones(sr // 100) / (sr // 100), "valid")) + 1e-9)
             act = np.where(db > db.max() - 30)[0]
             lead = float(act[0] / sr) if len(act) else 0.0
             tail = float(act[-1] / sr) if len(act) else len(wav) / sr
             speech = tail - lead
             fits = speech <= b["sec"] - 0.9
-            cands.append({"file": p.name, "heard": heard, "score": round(score, 3), "lead": round(lead, 3),
+            cands.append({"file": p.name, "cfg": cfg, "heard": heard, "score": round(score, 3), "lead": round(lead, 3),
                           "speech": round(speech, 3), "dur": round(len(wav) / sr, 3), "fits": fits})
         best = max(cands, key=lambda c: (c["fits"], c["score"], -abs(c["speech"] - np.median([x["speech"] for x in cands]))))
         shutil.copy(rd / best["file"], rd / f"line{i}.wav")
         info[str(i)] = {**best, "candidates": cands, "offset": round(max(0.05, (0.25 if b["sec"] <= 3 else 0.5) - best["lead"]), 3)}
         print(i, json.dumps(best, ensure_ascii=False))
+        (rd / "voices.json").write_text(json.dumps(info, ensure_ascii=False, indent=1))
+        outputs.commit()
     (rd / "voices.json").write_text(json.dumps(info, ensure_ascii=False, indent=1))
     _log(rd, "voices", "L4", t0)
     outputs.commit()
@@ -437,6 +461,12 @@ class FaceDetector:
         self._last = ([int(x1), int(y1), int(x2), int(y2)], lmk)
         return self._last
 '''
+
+
+# 입 맞추기 점수(SyncNet 신뢰도). 시금치 v3는 1.6~4.3: 3.5 밑이면 씨앗·안내 세기를 바꿔 더 돌려 가장 높은 판을 쓴다
+# (L4 한 판 약 1분). 안내 세기를 올리면 입이 소리를 더 강하게 따른다.
+LIP_OK = 3.5
+LIP_TRIES = [(1247, 1.5), (7, 2.0), (42, 2.0)]
 
 
 @app.function(image=lip_image, gpu="L4", volumes={MODELS: models, OUT: outputs}, timeout=3600)
@@ -519,19 +549,28 @@ def lipsync(run_id: str, sid: str) -> dict:
             cw, chh = int(min(W - cx1, bw)) // 2 * 2, int(min(H - cy1, bh)) // 2 * 2
             run(f"ffmpeg -y -loglevel error -i {work}/{n}_v25.mp4 -vf crop={cw}:{chh}:{cx1}:{cy1} -c:v libx264 -crf 14 "
                 f"{work}/{n}_crop.mp4")
-            run(f"cd {ls} && python -m scripts.inference --unet_config_path configs/unet/stage2_512.yaml "
-                f"--inference_ckpt_path checkpoints/latentsync_unet.pt --inference_steps 20 --guidance_scale 1.5 "
-                f"--enable_deepcache --seed 1247 --video_path {work}/{n}_crop.mp4 --audio_path {work}/{n}_a.wav "
-                f"--video_out_path {work}/{n}_crop_synced.mp4")
             run(f"ffmpeg -y -loglevel error -i {work}/{n}_crop.mp4 -i {work}/{n}_a.wav -map 0:v -map 1:a -c:v copy "
                 f"-c:a aac -shortest {work}/{n}_crop_orig.mp4")
-            before, after = sync_conf(f"{work}/{n}_crop_orig.mp4", f"{n}o"), sync_conf(f"{work}/{n}_crop_synced.mp4", f"{n}s")
+            before = sync_conf(f"{work}/{n}_crop_orig.mp4", f"{n}o")
+            tries = []
+            for k, (seed, guide) in enumerate(LIP_TRIES):
+                if tries and max(t["conf"] for t in tries) >= LIP_OK:
+                    break  # 입과 소리가 충분히 맞으면 더 돌리지 않는다
+                out = f"{work}/{n}_s{k}.mp4"
+                run(f"cd {ls} && python -m scripts.inference --unet_config_path configs/unet/stage2_512.yaml "
+                    f"--inference_ckpt_path checkpoints/latentsync_unet.pt --inference_steps 20 "
+                    f"--guidance_scale {guide} --enable_deepcache --seed {seed} --video_path {work}/{n}_crop.mp4 "
+                    f"--audio_path {work}/{n}_a.wav --video_out_path {out}")
+                tries.append({"seed": seed, "guidance": guide, "conf": sync_conf(out, f"{n}s{k}") or -99.0, "file": out})
+            top = max(tries, key=lambda t: t["conf"])
+            after = top["conf"] if top["conf"] > -99 else None
             use = after is not None and (before is None or after > before)
             if use:
-                run(f"ffmpeg -y -loglevel error -i {work}/{n}_v25.mp4 -i {work}/{n}_crop_synced.mp4 -filter_complex "
+                run(f"ffmpeg -y -loglevel error -i {work}/{n}_v25.mp4 -i {top['file']} -filter_complex "
                     f"'[0:v][1:v]overlay={cx1}:{cy1}:shortest=1[v]' -map '[v]' -c:v libx264 -crf 14 -pix_fmt yuv420p "
                     f"{rd}/beat{i}_lip.mp4")
-            report[str(i)] = {"syncnet_before": before, "syncnet_after": after, "used": use, "crop": [cx1, cy1, cw, chh]}
+            report[str(i)] = {"syncnet_before": before, "syncnet_after": after, "used": use, "crop": [cx1, cy1, cw, chh],
+                              "tries": [{k: v for k, v in t.items() if k != "file"} for t in tries]}
         except Exception as e:  # noqa: BLE001 — 립싱크가 안 되면 원본 장면으로 (기록만)
             report[str(i)] = {"used": False, "error": str(e)[:300]}
         print(i, json.dumps(report[str(i)]))
@@ -545,7 +584,6 @@ def lipsync(run_id: str, sid: str) -> dict:
 # ───────────────────────── 5) 합성 + 6) 품질 검사 ─────────────────────────
 @app.function(image=compose_image, cpu=4, memory=8192, volumes={MODELS: models, OUT: outputs}, timeout=1800)
 def compose(run_id: str, sid: str) -> dict:
-    import difflib
     import re
     import subprocess as sp
 
@@ -747,8 +785,7 @@ def compose(run_id: str, sid: str) -> dict:
     asr_rows = []
     for i, at, _ in lines:
         seg = mix16[int(starts[i] * 16000): int(starts[i + 1] * 16000)]
-        heard = "".join(s.text for s in asr.transcribe(seg, language="ko", beam_size=5)[0]).strip()
-        sc = difflib.SequenceMatcher(None, _norm(heard), _norm(beats[i]["line"])).ratio()
+        heard, sc = _hear(asr, seg, beats[i]["line"])
         asr_rows.append({"beat": i, "line": beats[i]["line"], "heard": heard, "score": round(sc, 2)})
         if sc < 0.6:
             warn.append(f"{i + 1}번 대사가 잘 안 들림 (받아쓰기 '{heard}')")
@@ -780,8 +817,9 @@ def compose(run_id: str, sid: str) -> dict:
 
 
 @app.function(image=modal.Image.debian_slim(), volumes={OUT: outputs})
-def clone_run(src: str, dst: str, beats: list[int]) -> dict:
-    """이전 실행을 복사하되 다시 만들 장면(첫 그림·끝 그림·영상·입 모양)과 완성본·비용 기록은 뺀다."""
+def clone_run(src: str, dst: str, beats: list[int], lines: list[int] | None = None) -> dict:
+    """이전 실행을 복사하되 다시 만들 장면(첫 그림·끝 그림·영상·입 모양)과 완성본·비용 기록은 뺀다.
+    lines: 목소리만 다시 만들 대사 번호 (장면 영상은 그대로, 목소리·입 모양만 새로)."""
     import re
     import shutil
 
@@ -791,15 +829,23 @@ def clone_run(src: str, dst: str, beats: list[int]) -> dict:
     if d.exists():
         return {"exists": True}
     d.mkdir(parents=True)
-    pat = re.compile(r"^(kf|end|beat)(" + "|".join(map(str, beats)) + r")[_.]")
+    lines = lines or []
+    pat = re.compile(r"^(kf|end|beat)(" + "|".join(map(str, beats)) + r")[_.]") if beats else None
+    lpat = re.compile(r"^(line(" + "|".join(map(str, lines)) + r")[_.]|beat(" + "|".join(map(str, lines)) + r")_lip\.)") \
+        if lines else None
     kept = []
     for f in s.iterdir():
-        if f.is_file() and not pat.match(f.name) and not f.name.startswith(("cost_", "kids_", "summary", "judge_")):
+        skip = (pat and pat.match(f.name)) or (lpat and lpat.match(f.name))
+        if f.is_file() and not skip and not f.name.startswith(("cost_", "kids_", "summary", "judge_")):
             shutil.copy2(f, d / f.name)
             kept.append(f.name)
     if (d / "lipsync.json").exists():
         rep = json.loads((d / "lipsync.json").read_text())
-        (d / "lipsync.json").write_text(json.dumps({k: v for k, v in rep.items() if int(k) not in beats}, indent=1))
+        (d / "lipsync.json").write_text(json.dumps({k: v for k, v in rep.items() if int(k) not in beats + lines}, indent=1))
+    if lines and (d / "voices.json").exists():
+        rep = json.loads((d / "voices.json").read_text())
+        (d / "voices.json").write_text(json.dumps({k: v for k, v in rep.items() if int(k) not in lines},
+                                                  ensure_ascii=False, indent=1))
     outputs.commit()
     return {"kept": sorted(kept)}
 
@@ -817,9 +863,10 @@ def fetch(run_id: str, names: list[str]) -> dict[str, bytes]:
 
 @app.local_entrypoint()
 def main(story: str = "spinach", run_id: str = "", takes: int = 2, lipsync_on: bool = True,
-         redo_from: str = "", redo_beats: str = ""):
+         redo_from: str = "", redo_beats: str = "", redo_lines: str = ""):
     """story는 쉼표로 여러 편 (예: spinach,jeon,egg) — 영상 모델을 한 번만 올려 묶어 만든다.
-    redo_from + redo_beats: 이전 실행에서 고른 장면만 다시 (예: --redo-from spinach-49181374429 --redo-beats 1,2,3)."""
+    redo_from + redo_beats: 이전 실행에서 고른 장면만 다시 (예: --redo-from spinach-49181374429 --redo-beats 1,2,3).
+    redo_lines: 장면 영상은 두고 그 대사의 목소리·입 맞추기만 다시 (예: --redo-lines 1,6)."""
     stories = [x.strip() for x in story.split(",") if x.strip()]
     base = run_id or time.strftime("%Y%m%d-%H%M%S")
     runs = {sid: (base if len(stories) == 1 and run_id else f"{sid}-{base}") for sid in stories}
@@ -827,7 +874,8 @@ def main(story: str = "spinach", run_id: str = "", takes: int = 2, lipsync_on: b
         if len(stories) != 1:
             raise SystemExit("--redo-from은 이야기 하나만")
         beats = [int(x) for x in redo_beats.split(",") if x.strip()]
-        print("clone", clone_run.remote(redo_from, runs[stories[0]], beats))
+        lines = [int(x) for x in redo_lines.split(",") if x.strip()]
+        print("clone", clone_run.remote(redo_from, runs[stories[0]], beats, lines))
     out = Path(os.environ.get("KIDLAB_OUT", "kidlab-out"))
     out.mkdir(parents=True, exist_ok=True)
     print("runs", runs)
