@@ -111,6 +111,7 @@ compose_image = (
     .env({"HF_HOME": f"{MODELS}/hf"})
     .add_local_dir(HERE / "stories", "/stories")
     .add_local_dir(ROOT / "packages" / "video" / "assets" / "bgm", "/bgm")
+    .add_local_dir(ROOT / "packages" / "video" / "assets" / "sfx", "/sfx")
 )
 
 
@@ -583,7 +584,9 @@ def lipsync(run_id: str, sid: str) -> dict:
 
 # ───────────────────────── 5) 합성 + 6) 품질 검사 ─────────────────────────
 @app.function(image=compose_image, cpu=4, memory=8192, volumes={MODELS: models, OUT: outputs}, timeout=1800)
-def compose(run_id: str, sid: str) -> dict:
+def compose(run_id: str, sid: str, variant: str = "talk") -> dict:
+    """variant 'talk': 아이들 대사(목소리·자막·립싱크). 'silent': 대사 없이 음악 + 장면마다 의성어 스티커·효과음.
+    같은 장면 영상으로 두 판을 만들어 '말 있음/없음'만 다른 대조군 비교를 한다 (이야기 파일 ab: true)."""
     import re
     import subprocess as sp
 
@@ -593,8 +596,9 @@ def compose(run_id: str, sid: str) -> dict:
 
     rd, st, t0 = _rd(run_id), _story(sid), time.time()
     beats, rec = st["beats"], st["recipe"]
-    vinfo = json.loads((rd / "voices.json").read_text())
-    lip = json.loads((rd / "lipsync.json").read_text()) if (rd / "lipsync.json").exists() else {}
+    silent = variant == "silent"
+    vinfo = {} if silent else json.loads((rd / "voices.json").read_text())
+    lip = {} if silent else (json.loads((rd / "lipsync.json").read_text()) if (rd / "lipsync.json").exists() else {})
     FF = "ffmpeg"
 
     def ff(*args):
@@ -641,6 +645,32 @@ def compose(run_id: str, sid: str) -> dict:
         tw = d.textlength(t, font=f)
         d.rounded_rectangle([24, 96, 24 + tw + 28, 136], 12, fill=(0, 0, 0, 140))
         d.text((38, 116), t, font=f, fill="white", anchor="lm")
+        im.save(path)
+
+    def sticker_png(text, who, path):
+        # 의성어 스티커: 말하는 아이 색의 둥근 말풍선, 살짝 기울임 (자막 자리와 겹치지 않게 위쪽)
+        f = font("ExtraBold", 58)
+        tmp = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+        tw = tmp.textlength(text, font=f)
+        pad_x, h = 34, 96
+        bub = Image.new("RGBA", (int(tw + pad_x * 2 + 12), h + 12), (0, 0, 0, 0))
+        d = ImageDraw.Draw(bub)
+        fill = names[who][1][:3] + (245,)
+        d.rounded_rectangle([6, 6, bub.width - 6, bub.height - 6], 46, fill=fill, outline=(70, 50, 35), width=5)
+        d.text((bub.width / 2, bub.height / 2 + 2), text, font=f, fill=(60, 40, 25), anchor="mm")
+        bub = bub.rotate(-4 if who == "girl" else 4, expand=True, resample=Image.BICUBIC)
+        im = Image.new("RGBA", (VW, VH), (0, 0, 0, 0))
+        im.alpha_composite(bub, (int(VW / 2 - bub.width / 2), 300))
+        im.save(path)
+
+    def title_png(text, path):
+        im = Image.new("RGBA", (VW, VH), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        f = font("ExtraBold", 50)
+        tw = d.textlength(text, font=f)
+        d.rounded_rectangle([VW / 2 - tw / 2 - 30, 168, VW / 2 + tw / 2 + 30, 244], 38, fill=(255, 248, 230, 240),
+                            outline=(120, 80, 50), width=4)
+        d.text((VW / 2, 206), text, font=f, fill=(110, 60, 30), anchor="mm")
         im.save(path)
 
     def card_png(path):
@@ -719,8 +749,23 @@ def compose(run_id: str, sid: str) -> dict:
     fc += "".join(f"[c{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[base];"
     inputs += ["-i", str(w / "label.png")]
     fc += f"[base][{n}:v]overlay=0:0[v0];"
-    cur, idx, lines = "v0", n + 1, []
+    cur, idx, lines, cues = "v0", n + 1, [], []
+    if st.get("title"):  # 두 판 모두 같은 제목 (대조군 비교에서 대사만 다르게)
+        title_png(st["title"], w / "title.png")
+        inputs += ["-i", str(w / "title.png")]
+        fc += f"[{cur}][{idx}:v]overlay=0:0:enable='between(t,0,2.4)'[tt];"
+        cur, idx = "tt", idx + 1
     for i, b in enumerate(beats):
+        if silent:
+            if b.get("sticker"):
+                sticker_png(b["sticker"], b.get("speaker", "girl"), w / f"stk{i}.png")
+                inputs += ["-i", str(w / f"stk{i}.png")]
+                s0, s1 = float(starts[i]) + 0.25, float(starts[i + 1]) - 0.12
+                fc += f"[{cur}][{idx}:v]overlay=0:0:enable='between(t,{s0:.3f},{s1:.3f})'[s{i}];"
+                cur, idx = f"s{i}", idx + 1
+            if b.get("sfx"):
+                cues.append((float(starts[i]) + 0.25, f"/sfx/{b['sfx']}.wav"))
+            continue
         if not b.get("line"):
             continue
         vi = vinfo[str(i)]
@@ -740,8 +785,20 @@ def compose(run_id: str, sid: str) -> dict:
 
     # 2) 소리: 줄마다 -20dB(말하는 부분) + 8ms 페이드, 배경음 -26dB + 대사 때 더킹, 고정 이득 + 리미터로 -14 LUFS
     bgm = f"/bgm/{st['bgm']}.mp3"
-    music_gain = -26.0 - active_rms_db(pcm(bgm)[: 48000 * 20])
+    music_gain = (-22.0 if silent else -26.0) - active_rms_db(pcm(bgm)[: 48000 * 20])
     ain, afc, vl = ["-stream_loop", "-1", "-i", bgm], "", []
+    if silent:  # 대사 대신 효과음 (-17dB), 음악은 더킹 없이 조금 크게
+        for k, (at, wav) in enumerate(cues):
+            x = pcm(wav)
+            gain, ms = -17.0 - active_rms_db(x), int(at * 1000)
+            ain += ["-i", wav]
+            afc += (f"[{k + 1}:a]aresample=48000,aformat=channel_layouts=mono,volume={gain:.2f}dB,adelay={ms}|{ms},"
+                    f"apad[v{k}];")
+            vl.append(f"[v{k}]")
+        afc += (f"[0:a]aresample=48000,aformat=channel_layouts=mono,volume={music_gain:.2f}dB,atrim=0:{total},"
+                f"afade=t=out:st={total - 1.5}:d=1.5[m];")
+        afc += (f"[m]{''.join(vl)}amix=inputs={len(vl) + 1}:normalize=0,atrim=0:{total},alimiter=limit=0.89:level=false,"
+                "aformat=channel_layouts=stereo[mix]")
     for k, (i, at, wav) in enumerate(lines):
         x = pcm(wav)
         gain, d, ms = -20.0 - active_rms_db(x), len(x) / 48000, int(at * 1000)
@@ -749,17 +806,18 @@ def compose(run_id: str, sid: str) -> dict:
         afc += (f"[{k + 1}:a]aresample=48000,aformat=channel_layouts=mono,volume={gain:.2f}dB,afade=t=in:d=0.008,"
                 f"afade=t=out:st={d - 0.008:.3f}:d=0.008,adelay={ms}|{ms},apad[v{k}];")
         vl.append(f"[v{k}]")
-    afc += "".join(vl) + f"amix=inputs={len(vl)}:normalize=0,atrim=0:{total},alimiter=limit=0.89:level=false,asplit=2[vmix][vkey];"
-    afc += (f"[0:a]aresample=48000,aformat=channel_layouts=mono,volume={music_gain:.2f}dB,atrim=0:{total},"
-            f"afade=t=out:st={total - 1.5}:d=1.5[m];[m][vkey]sidechaincompress=threshold=0.006:ratio=20:attack=10:"
-            f"release=350[md];[vmix][md]amix=inputs=2:normalize=0,atrim=0:{total},aformat=channel_layouts=stereo[mix]")
+    if not silent:
+        afc += "".join(vl) + f"amix=inputs={len(vl)}:normalize=0,atrim=0:{total},alimiter=limit=0.89:level=false,asplit=2[vmix][vkey];"
+        afc += (f"[0:a]aresample=48000,aformat=channel_layouts=mono,volume={music_gain:.2f}dB,atrim=0:{total},"
+                f"afade=t=out:st={total - 1.5}:d=1.5[m];[m][vkey]sidechaincompress=threshold=0.006:ratio=20:attack=10:"
+                f"release=350[md];[vmix][md]amix=inputs=2:normalize=0,atrim=0:{total},aformat=channel_layouts=stereo[mix]")
     ff(*ain, "-filter_complex", afc, "-map", "[mix]", "-ar", "48000", "-c:a", "pcm_f32le", str(w / "premaster.wav"))
     m = loud(w / "premaster.wav")
     gain = -14.0 - float(m["input_i"])
     ff("-i", str(w / "premaster.wav"), "-af", f"volume={gain:.2f}dB,alimiter=limit=0.82:attack=2:release=60:level=false",
        "-ar", "48000", "-c:a", "pcm_f32le", str(w / "master.wav"))
     m2 = loud(w / "master.wav")
-    final = rd / f"kids_{sid}.mp4"
+    final = rd / (f"kids_{sid}_{variant}.mp4" if st.get("ab") else f"kids_{sid}.mp4")
     ff("-i", str(w / "video_only.mp4"), "-i", str(w / "master.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy",
        "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-t", str(total), str(final))
 
@@ -811,7 +869,8 @@ def compose(run_id: str, sid: str) -> dict:
         "warnings": warn, "status": "검수 필요" if warn else "자동 검사 통과 (사람 검수 필요)",
         "cast": "캐릭터 시트 (시험 3, tools/kid-lab/cast) — 얼굴 승인 대기",
     }
-    (rd / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1))
+    summary["variant"] = variant
+    (rd / ("summary_silent.json" if silent else "summary.json")).write_text(json.dumps(summary, ensure_ascii=False, indent=1))
     outputs.commit()
     return summary
 
@@ -889,11 +948,14 @@ def main(story: str = "spinach", run_id: str = "", takes: int = 2, lipsync_on: b
         run = runs[sid]
         if lipsync_on:
             print("lipsync", lipsync.remote(run, sid))
-        summary = compose.remote(run, sid)
-        print(json.dumps(summary, ensure_ascii=False, indent=1))
         spec = json.loads((HERE / "stories" / f"{sid}.json").read_text())
-        kfs = [f"kf{i}.png" for i, b in enumerate(spec["beats"]) if b["start"] == "keyframe"]
-        names = [summary["final"], "summary.json", *kfs]
+        variants = ["talk", "silent"] if spec.get("ab") else ["talk"]  # ab: 같은 장면으로 말 있음/없음 두 판
+        names = []
+        for v in variants:
+            summary = compose.remote(run, sid, v)
+            print(json.dumps(summary, ensure_ascii=False, indent=1))
+            names += [summary["final"], "summary_silent.json" if v == "silent" else "summary.json"]
+        names += [f"kf{i}.png" for i, b in enumerate(spec["beats"]) if b["start"] == "keyframe"]
         for n, b in fetch.remote(run, names).items():
             p = out / run / Path(n).name
             p.parent.mkdir(parents=True, exist_ok=True)

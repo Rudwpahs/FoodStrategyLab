@@ -17,6 +17,8 @@ interface Beat {
   speaker?: 'girl' | 'boy';
   line?: string;
   lipsync?: boolean;
+  sticker?: string;
+  sfx?: string;
 }
 
 describe('아이 영상 이야기 파일', () => {
@@ -57,6 +59,20 @@ describe('아이 영상 이야기 파일', () => {
         for (const b of st.beats as Beat[]) {
           expect(b.line ?? '').not.toMatch(/\d/);
         }
+      });
+
+      it('대사 없는 판(ab): 스티커는 짧고 숫자 없이, 효과음은 있는 파일', () => {
+        for (const b of st.beats as Beat[]) {
+          if (b.sticker) {
+            expect(b.sticker.length).toBeLessThanOrEqual(10);
+            expect(b.sticker).not.toMatch(/\d/);
+          }
+          if (b.sfx) {
+            const wav = path.resolve(import.meta.dirname, `../../video/assets/sfx/${b.sfx}.wav`);
+            expect(() => readFileSync(wav)).not.toThrow();
+          }
+        }
+        if (st.ab) expect((st.beats as Beat[]).some((b) => b.sticker)).toBe(true);
       });
 
       it('배경음 파일이 있다', () => {
