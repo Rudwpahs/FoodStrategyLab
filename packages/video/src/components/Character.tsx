@@ -2,6 +2,7 @@ import type { Emotion } from '@mat-lab/recipe-core';
 import React from 'react';
 import { ARM_POSES, mouthOpen } from '../characterMotion.ts';
 import { COLORS } from '../theme.ts';
+import type { MouthShape } from '../visemes.ts';
 
 /**
  * 메인 캐릭터 '맛조수' (가칭).
@@ -16,6 +17,8 @@ export interface CharacterProps {
   talking?: boolean;
   /** 입 벌림 (0~1, 실제 목소리 크기). 없으면 talking일 때 일정한 파형으로 */
   mouth?: number;
+  /** 입 모양 종류 (visemes.ts). 없으면 둥근 입 */
+  mouthShape?: MouthShape;
   size?: number;
   /** 정지 이미지(캐릭터 시트 등)에서 흔들림·깜빡임 끄기 */
   still?: boolean;
@@ -41,7 +44,7 @@ const POSES: Record<Emotion, Pose> = {
   disappointed: pose('disappointed', { squash: 0.96 }),
 };
 
-export const Character: React.FC<CharacterProps> = ({ emotion, frame, talking = false, mouth, size = 480, still = false }) => {
+export const Character: React.FC<CharacterProps> = ({ emotion, frame, talking = false, mouth, mouthShape, size = 480, still = false }) => {
   const pose = POSES[emotion];
   const t = still ? 0 : frame;
   const bob = still ? 0 : Math.sin(t / 7) * (talking ? 7 : 4);
@@ -84,7 +87,7 @@ export const Character: React.FC<CharacterProps> = ({ emotion, frame, talking = 
 
         <Brows emotion={emotion} />
         <Eyes emotion={emotion} blink={blink} />
-        <Mouth emotion={emotion} open={open} />
+        <Mouth emotion={emotion} open={open} shape={still ? undefined : mouthShape} />
 
         {/* 조리모 + 고글 */}
         <g>
@@ -201,12 +204,15 @@ const Brows: React.FC<{ emotion: Emotion }> = ({ emotion }) => {
   }
 };
 
-const Mouth: React.FC<{ emotion: Emotion; open: number }> = ({ emotion, open }) => {
+const Mouth: React.FC<{ emotion: Emotion; open: number; shape?: MouthShape }> = ({ emotion, open, shape }) => {
   const cx = 200;
   const cy = 300;
+  // ㅁ·ㅂ·ㅍ: 입술을 꼭 다문다
+  if (shape?.closed) return <path d={`M ${cx - 24 * shape.w} ${cy + 4} L ${cx + 24 * shape.w} ${cy + 4}`} stroke={INK} strokeWidth={7} strokeLinecap="round" />;
   if (open > 0.12) {
-    const w = emotion === 'joy' || emotion === 'surprised' ? 30 : 24;
-    const h = 8 + open * 26;
+    // 모음에 맞춰 너비·높이 비율을 바꾼다 (visemes.ts)
+    const w = (emotion === 'joy' || emotion === 'surprised' ? 30 : 24) * (shape?.w ?? 1);
+    const h = Math.max(6, (8 + open * 26) * (shape?.h ?? 1));
     return (
       <g>
         <ellipse cx={cx} cy={cy + h / 3} rx={w} ry={h} fill="#7A2A22" stroke={INK} strokeWidth={6} />

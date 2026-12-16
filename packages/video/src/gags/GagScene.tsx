@@ -4,6 +4,7 @@ import { Character } from '../components/Character.tsx';
 import { COLORS, VIDEO } from '../theme.ts';
 import { Dish2D, shade } from './Dish2D.tsx';
 import { clamp01, coasterAngle, coasterX, coasterY, deadpanEmotion, ease, hash01, lift, progressOf, swingAngle } from './gagMotion.ts';
+import type { MouthShape } from '../visemes.ts';
 
 /**
  * 농담 장면 그림 ('진지한 엉뚱 가이드'의 말도 안 되는 단계). 2D 그림을 3D 화면 위에 덮는다.
@@ -26,6 +27,7 @@ export interface GagProps {
   emotion: Emotion;
   talking: boolean;
   mouth?: number;
+  mouthShape?: MouthShape;
 }
 
 interface Ctx {
@@ -41,14 +43,14 @@ const INK = COLORS.ink;
 const SW = 8;
 const line = { stroke: INK, strokeWidth: SW, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
 
-export const GagScene: React.FC<GagProps> = ({ gag, frame, duration, food, emotion, talking, mouth }) => {
+export const GagScene: React.FC<GagProps> = ({ gag, frame, duration, food, emotion, talking, mouth, mouthShape }) => {
   const ctx: Ctx = {
     f: frame,
     p: progressOf(frame, duration),
     food,
     host: (cx, feetY, size, extra) => (
       <g transform={`translate(${cx - size / 2} ${feetY - size * 1.116})`}>
-        <Character emotion={deadpanEmotion(emotion)} frame={frame} talking={talking} mouth={mouth} size={size} />
+        <Character emotion={deadpanEmotion(emotion)} frame={frame} talking={talking} mouth={mouth} mouthShape={mouthShape} size={size} />
         {extra && <g transform={`scale(${size / 400})`}>{extra}</g>}
       </g>
     ),

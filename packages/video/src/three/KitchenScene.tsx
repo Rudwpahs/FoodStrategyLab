@@ -10,6 +10,7 @@ import { BURNER, CHEF_POS, PLATE, chefFacing, handPlate, propPositions, type Vec
 import { PLACE_HAS_STOVE, type DayTime, type Place, type TableDress } from './places.ts';
 import { PlaceSet } from './Sets.tsx';
 import type { ChefAction, Mood, Shot } from './shots.ts';
+import type { MouthShape } from '../visemes.ts';
 
 /** 3D 장면에 넣을 음식 */
 export function foodFor(recipe: RecipeInput, photoColor?: string): FoodProfile {
@@ -25,6 +26,8 @@ export interface StageState {
   talking: boolean;
   /** 입 벌림 (0~1, 실제 목소리 크기). 없으면 talking일 때 일정한 파형으로 움직인다 */
   mouth?: number;
+  /** 입 모양 종류 (아·이·우·오·에·닫힘, visemes.ts). 없으면 둥근 입 */
+  mouthShape?: MouthShape;
   action: ChefAction;
   face: Shot['face'];
   burnerOn: boolean;
@@ -162,7 +165,7 @@ const SceneContents: React.FC<{ frame: number; state: StageState; food: FoodProf
       {props.map((p, i) => (
         <IngredientModel key={i} prop={p} position={positions[i]!} pop={state.propPop[i] ?? 0} />
       ))}
-      <Chef3D emotion={state.emotion} frame={frame} talking={state.talking} mouth={state.mouth} action={state.action} facing={facing} position={CHEF_POS} pop={state.chefPop} goggles={state.goggles} />
+      <Chef3D emotion={state.emotion} frame={frame} talking={state.talking} mouth={state.mouth} mouthShape={state.mouthShape} action={state.action} facing={facing} position={CHEF_POS} pop={state.chefPop} goggles={state.goggles} />
     </>
   );
 };

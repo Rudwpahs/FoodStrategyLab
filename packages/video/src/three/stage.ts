@@ -6,6 +6,7 @@ import type { Vec3 } from './layout.ts';
 import { PLACE_HAS_STOVE, placePlan, videoLook } from './places.ts';
 import { beatAt, cameraAt, compareFailShot, insightShot, shotPlan } from './shots.ts';
 import { mouthAt } from '../lipSync.ts';
+import { mouthShapeAt } from '../visemes.ts';
 import { GOGGLE_LEAD, goggleSceneIndex, gogglePose, insightFrames } from '../hostCues.ts';
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -151,6 +152,7 @@ export function stageAt(
     emotion: shot.plated === 'failed' ? 'curious' : scene.emotion,
     talking: local < timing.speechFrames,
     mouth: mouthAt(timing.mouth, local),
+    mouthShape: mouthShapeAt(timing.viseme, local),
     action: shot.action,
     face: shot.face,
     burnerOn: shot.burnerOn,

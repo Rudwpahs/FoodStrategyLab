@@ -6,6 +6,7 @@ import type { GogglePose } from '../hostCues.ts';
 import { COLORS } from '../theme.ts';
 import { deform } from './foodShapes.ts';
 import type { ChefAction } from './shots.ts';
+import type { MouthShape } from '../visemes.ts';
 
 /**
  * 3D 맛조수: 2D 캐릭터와 같은 디자인(찐빵 몸통·조리모·고글·토마토색 앞치마).
@@ -83,6 +84,8 @@ interface Props {
   talking: boolean;
   /** 입 벌림 (0~1, 실제 목소리 크기). 없으면 talking일 때 일정한 파형으로 */
   mouth?: number;
+  /** 입 모양 종류 (visemes.ts). 없으면 둥근 입 */
+  mouthShape?: MouthShape;
   action: ChefAction;
   /** y축 회전 (0 = 카메라 쪽 +z) */
   facing: number;
@@ -112,7 +115,7 @@ export function eyeOpenness(frame: number): number {
   return Math.max(0.06, Math.min(close(frame - start), twice));
 }
 
-export const Chef3D: React.FC<Props> = ({ emotion, frame, talking, mouth, action, facing, position, pop = 1, goggles: g }) => {
+export const Chef3D: React.FC<Props> = ({ emotion, frame, talking, mouth, mouthShape, action, facing, position, pop = 1, goggles: g }) => {
   const open = mouth ?? (talking ? mouthOpen(frame) : 0);
   // 고글 너머로 들여다볼 때는 눈을 깜빡이지 않는다
   const lids = emotion === 'joy' || emotion === 'embarrassed' ? 1 : Math.max(eyeOpenness(frame), g?.peer ?? 0);
@@ -206,7 +209,7 @@ export const Chef3D: React.FC<Props> = ({ emotion, frame, talking, mouth, action
         {/* 렌즈 너머로 들여다볼 때 눈이 커 보인다 (돋보기처럼) */}
         <Eyes emotion={emotion} lids={lids} zoom={1 + (g?.peer ?? 0) * 0.12} />
         <Brows emotion={emotion} />
-        <Mouth emotion={emotion} open={open} />
+        <Mouth emotion={emotion} open={open} shape={talking || mouth !== undefined ? mouthShape : undefined} />
 
         {/* 조리모 (몸보다 조금 늦게 흔들림) + 이마 위로 올려 쓴 연구용 고글 */}
         <group position={[0, HAT_Y, 0]} rotation={[0.04 * (1 - goggleDown), 0, hatLag]}>
@@ -500,8 +503,36 @@ const Brows: React.FC<{ emotion: Emotion }> = ({ emotion }) => {
 /** 입 높이(발바닥 기준) */
 export const MOUTH_Y = 0.335;
 
-const Mouth: React.FC<{ emotion: Emotion; open: number }> = ({ emotion, open }) => {
+const Mouth: React.FC<{ emotion: Emotion; open: number; shape?: MouthShape }> = ({ emotion, open, shape }) => {
   const f = onFace(0, MOUTH_Y, 0.008);
+  // ㅁ·ㅂ·ㅍ: 입술을 꼭 다문다 (소리가 커도)
+  if (shape?.closed) {
+    return (
+      <mesh position={f.p} rotation={f.r} scale={[0.03 * shape.w, 0.0045, 0.01]}>
+        <sphereGeometry args={[1, 24, 12]} />
+        <Gloss color={INK} />
+      </mesh>
+    );
+  }
+  // 말하는 중: 모음에 맞춰 입 너비·높이를 바꾼다 (아: 크게, 이: 옆으로 납작, 우: 작고 동그랗게)
+  if (shape && open > 0.12) {
+    const w = 0.03 * shape.w;
+    const h = Math.max(0.22, (0.3 + open * 0.7) * shape.h);
+    return (
+      <group position={f.p} rotation={f.r}>
+        <mesh scale={[w, w * h * 1.25 / shape.w, 0.01]}>
+          <sphereGeometry args={[1, 32, 24]} />
+          <Gloss color={MOUTH} rough={0.4} />
+        </mesh>
+        {h > 0.45 && (
+          <mesh position={[0, (-w * h * 0.6) / shape.w, 0.006]} scale={[w * 0.6, (w * h * 0.42) / shape.w, 1]}>
+            <circleGeometry args={[1, 24]} />
+            <meshBasicMaterial color={TONGUE} />
+          </mesh>
+        )}
+      </group>
+    );
+  }
   // 말하거나 크게 웃을 때: 둥근 입 + 혀
   if (open > 0.12 || emotion === 'joy' || emotion === 'surprised') {
     const h = open > 0.12 ? 0.3 + open * 0.7 : emotion === 'surprised' ? 0.9 : 0.75;

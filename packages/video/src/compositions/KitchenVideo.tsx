@@ -23,6 +23,7 @@ import { placeTransitionAt } from '../three/places.ts';
 import { projectToScreen, sceneAt, stageAt } from '../three/stage.ts';
 import { FPS, totalFrames, type SceneTiming, type VideoProps } from '../timeline.ts';
 import { mouthAt } from '../lipSync.ts';
+import { mouthShapeAt } from '../visemes.ts';
 
 ensureFonts();
 
@@ -138,6 +139,7 @@ export const KitchenVideo: React.FC<VideoProps> = ({ script, timings, reviewed, 
             emotion={now.scene.emotion}
             talking={now.local < now.timing.speechFrames}
             mouth={mouthAt(now.timing.mouth, now.local)}
+            mouthShape={mouthShapeAt(now.timing.viseme, now.local)}
           />
         </AbsoluteFill>
       )}
@@ -195,6 +197,7 @@ export const KitchenVideo: React.FC<VideoProps> = ({ script, timings, reviewed, 
           frame={frame}
           talking={now.local < now.timing.speechFrames}
           mouth={mouthAt(now.timing.mouth, now.local)}
+          mouthShape={mouthShapeAt(now.timing.viseme, now.local)}
           enter={real.from === 0 ? 1 : spring({ frame: frame - real.from, fps: FPS, config: { damping: 13 } })}
         />
       )}

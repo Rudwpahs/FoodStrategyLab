@@ -1,6 +1,7 @@
 import type { RecipeInput, Script } from '@mat-lab/recipe-core';
 import { estimateSpeechSeconds } from '@mat-lab/recipe-core';
 import type { SceneMediaItem } from './realFootage.ts';
+import { visemeTrack } from './visemes.ts';
 
 export const FPS = 30;
 /** 대사 뒤 여유 (음성이 있든 없든 말하는 시간에 더한다) */
@@ -38,6 +39,8 @@ export interface SceneTiming {
   words?: [number, number][];
   /** 입 벌림: 프레임마다 '0'~'9' 한 글자 (장면 시작 기준, 실제 목소리 크기에서. lipSync.ts) */
   mouth?: string;
+  /** 입 모양 종류: 프레임마다 한 글자 (장면 시작 기준, 대사 글자와 어절 시간에서. visemes.ts) */
+  viseme?: string;
 }
 
 /** 음성 파일 분석 결과 (초 단위) */
@@ -113,6 +116,7 @@ export function buildTimeline(
     if (extra?.words?.length) timing.words = extra.words.map(([a, b]) => [Math.max(0, Math.round((a - played) * fps)), Math.max(0, Math.round((b - played) * fps))]);
     // 말소리가 끝나면(페이드 끝) 입을 닫는다
     if (extra?.mouth) timing.mouth = extra.mouth.slice(trimFrames, trimFrames + timing.speechFrames + 1);
+    timing.viseme = visemeTrack(scene.line, wordTimings(scene.line, timing.speechFrames, timing.words), timing.speechFrames);
     cursor += durationInFrames;
     return timing;
   });
