@@ -112,6 +112,7 @@ compose_image = (
     .add_local_dir(HERE / "stories", "/stories")
     .add_local_dir(ROOT / "packages" / "video" / "assets" / "bgm", "/bgm")
     .add_local_dir(ROOT / "packages" / "video" / "assets" / "sfx", "/sfx")
+    .add_local_file(HERE / "recipe_card.py", "/kidlib/recipe_card.py")
 )
 
 
@@ -674,43 +675,14 @@ def compose(run_id: str, sid: str, variant: str = "talk") -> dict:
         im.save(path)
 
     def card_png(path):
-        # 재료·분량·순서·원리 문장은 이야기 파일 recipe 그대로 (원본 SAMPLE_RECIPES와 같은지 테스트가 확인)
-        im = Image.new("RGB", (VW, VH), (250, 246, 236))
-        d = ImageDraw.Draw(im)
-        green, ink = (40, 70, 40), (50, 50, 45)
-        d.text((VW / 2, 140), rec["dishName"], font=font("ExtraBold", 62), fill=green, anchor="mm")
-        qf = font("SemiBold", 30)
-        y = 212
-        for ln in wrap(d, rec["topic"], qf, VW - 100):
-            d.text((VW / 2, y), ln, font=qf, fill=(90, 90, 80), anchor="mm")
-            y += 40
-        y += 28
-        d.text((60, y), "재료", font=font("Bold", 34), fill=green)
-        y += 54
-        for ing in rec["ingredients"]:
-            d.text((80, y), f"· {ing['name']}", font=font("Medium", 29), fill=ink)
-            d.text((VW - 80, y), ing["amount"], font=font("Medium", 29), fill=ink, anchor="ra")
-            y += 42
-        y += 20
-        d.text((60, y), "순서", font=font("Bold", 34), fill=green)
-        y += 54
-        f = font("Medium", 27)
-        for i, s in enumerate(rec["steps"], 1):
-            for j, ln in enumerate(wrap(d, s, f, VW - 180)):
-                d.text((80 if j == 0 else 112, y), (f"{i}. " if j == 0 else "") + ln, font=f, fill=ink)
-                y += 40
-            y += 4
-        y += 22
-        pf = font("SemiBold", 26)
-        plines = []
-        for sent in rec["principle"].split(". "):
-            sent = sent if sent.endswith(".") else sent + "."
-            plines += wrap(d, sent, pf, VW - 160)
-        d.rounded_rectangle([50, y, VW - 50, y + 44 + len(plines) * 40], 22, fill=(226, 240, 220))
-        for i, s in enumerate(plines):
-            d.text((VW / 2, y + 42 + i * 40), s, font=pf, fill=green, anchor="mm")
-        d.text((VW / 2, VH - 120), "이희재의 맛 연구소", font=font("Bold", 30), fill=(120, 100, 70), anchor="mm")
-        im.save(path)
+        # 재료·분량·순서·원리·꿀팁 글자는 이야기 파일 recipe 그대로 (원본 SAMPLE_RECIPES와 같은지 테스트가 확인)
+        import sys
+        sys.path.insert(0, "/kidlib")
+        from recipe_card import draw_card
+
+        k = st.get("card_photo")
+        photo = Image.open(rd / f"kf{k}.png") if k is not None and (rd / f"kf{k}.png").exists() else None
+        draw_card(rec, path, "/fonts", photo, tuple(st.get("card_accent", (196, 58, 40))))
 
     def pcm(path, sr=48000):
         raw = sp.run([FF, "-loglevel", "error", "-i", str(path), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],

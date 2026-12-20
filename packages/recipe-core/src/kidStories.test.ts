@@ -42,6 +42,8 @@ describe('아이 영상 이야기 파일', () => {
         expect(st.recipe.ingredients).toEqual(src!.ingredients.map((i) => ({ name: i.name, amount: i.amount })));
         expect(st.recipe.steps).toEqual(src!.steps);
         expect(st.recipe.principle).toBe(src!.principle);
+        if (st.recipe.tips) expect(st.recipe.tips).toEqual(src!.tips);
+        if (st.card_photo !== undefined) expect(st.beats[st.card_photo]?.start).toBe('keyframe');
       });
 
       it('비트 규칙: 첫 비트는 그림에서 시작, 길이 3~5초, 대사는 말하는 아이 한 명', () => {
