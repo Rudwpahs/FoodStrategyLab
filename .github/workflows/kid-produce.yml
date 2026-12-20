@@ -38,6 +38,10 @@ on:
         description: '장면 영상은 두고 목소리·입 맞추기만 다시 할 대사 번호, 0부터 (예: 1,6). redo_from과 같이'
         required: false
         default: ''
+      compose_only:
+        description: '끝난 실행(run_id)을 GPU 없이 합성만 다시 (true/false). 몇 센트라 예산 확인을 크게 잡지 않음'
+        required: false
+        default: 'false'
       reserve:
         description: '스튜디오용으로 남겨 둘 무료 크레딧 (달러)'
         required: false
@@ -62,6 +66,7 @@ jobs:
       REDO_FROM: ${{ github.event.inputs.redo_from }}
       REDO_BEATS: ${{ github.event.inputs.redo_beats }}
       REDO_LINES: ${{ github.event.inputs.redo_lines }}
+      COMPOSE_ONLY: ${{ github.event.inputs.compose_only }}
       KIDLAB_OUT: kidlab-out
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +77,12 @@ jobs:
       - name: 이야기 파일 확인
         run: for s in ${STORY//,/ }; do test -f "tools/kid-lab/stories/$s.json"; done
       - name: 예산 확인 (무료 크레딧)
-        run: python3 tools/kid-lab/budget_check.py --videos "$(echo "$STORY" | tr ',' '\n' | grep -c .)" --reserve "${RESERVE:-5}"
+        run: |
+          if [ "$COMPOSE_ONLY" = "true" ]; then
+            python3 tools/kid-lab/budget_check.py --videos 0 --reserve 0.5
+          else
+            python3 tools/kid-lab/budget_check.py --videos "$(echo "$STORY" | tr ',' '\n' | grep -c .)" --reserve "${RESERVE:-5}"
+          fi
       - name: 제작
         run: |
           RID="${RUN_ID:-${{ github.run_id }}}"
@@ -81,6 +91,7 @@ jobs:
           [ -n "$REDO_FROM" ] && REDO=(--redo-from "$REDO_FROM" --redo-beats "$REDO_BEATS" --redo-lines "$REDO_LINES")
           FLAG="--lipsync-on"
           [ "${LIPSYNC}" = "false" ] && FLAG="--no-lipsync-on"
+          [ "$COMPOSE_ONLY" = "true" ] && FLAG="$FLAG --compose-only"
           modal run tools/kid-lab/produce.py --story "$STORY" --run-id "$RID" --takes "${TAKES:-2}" $FLAG "${REDO[@]}"
       - name: 사용량 (제작 뒤)
         if: always()

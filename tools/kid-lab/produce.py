@@ -744,7 +744,16 @@ def compose(run_id: str, sid: str, variant: str = "talk") -> dict:
         lip_ok = lip.get(str(i), {}).get("used") and (rd / f"beat{i}_lip.mp4").exists()
         inputs += ["-i", str(rd / (f"beat{i}_lip.mp4" if lip_ok else f"beat{i}.mp4"))]
         cut = f"trim=duration={b['sec']}" if lip_ok else f"trim=end_frame={b['sec'] * FPS_SRC}"
-        fc += f"[{i}:v]setsar=1,{cut},setpts=PTS-STARTPTS,fps={FPS_OUT},scale={VW}:{VH}[c{i}];"
+        pts, crop = "PTS-STARTPTS", ""
+        if not lip_ok and b.get("skip_start"):  # 앞부분을 버리고 남은 부분을 조금 느리게 늘려 길이를 지킨다
+            sk = float(b["skip_start"])
+            cut = f"trim=start={sk}:end={b['sec']}"
+            pts = f"(PTS-STARTPTS)*{b['sec'] / (b['sec'] - sk):.4f}"
+        if not lip_ok and b.get("crop"):  # [x, y, 너비] 원본 비율 — 9:16 그대로 확대해 가장자리를 뺀다
+            cx, cy, cw = b["crop"]
+            crop = f"crop=iw*{cw}:iw*{cw}*16/9:iw*{cx}:ih*{cy},"
+        pad = f",tpad=stop_mode=clone:stop=2,trim=duration={b['sec']}" if pts != "PTS-STARTPTS" else ""
+        fc += f"[{i}:v]setsar=1,{cut},setpts={pts},{crop}fps={FPS_OUT},scale={VW}:{VH}{pad}[c{i}];"
     n = len(beats)
     fc += "".join(f"[c{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[base];"
     inputs += ["-i", str(w / "label.png")]
@@ -922,10 +931,11 @@ def fetch(run_id: str, names: list[str]) -> dict[str, bytes]:
 
 @app.local_entrypoint()
 def main(story: str = "spinach", run_id: str = "", takes: int = 2, lipsync_on: bool = True,
-         redo_from: str = "", redo_beats: str = "", redo_lines: str = ""):
+         redo_from: str = "", redo_beats: str = "", redo_lines: str = "", compose_only: bool = False):
     """story는 쉼표로 여러 편 (예: spinach,jeon,egg) — 영상 모델을 한 번만 올려 묶어 만든다.
     redo_from + redo_beats: 이전 실행에서 고른 장면만 다시 (예: --redo-from spinach-49181374429 --redo-beats 1,2,3).
-    redo_lines: 장면 영상은 두고 그 대사의 목소리·입 맞추기만 다시 (예: --redo-lines 1,6)."""
+    redo_lines: 장면 영상은 두고 그 대사의 목소리·입 맞추기만 다시 (예: --redo-lines 1,6).
+    compose_only: 끝난 실행(run_id)을 GPU 없이 합성만 다시 (이야기 파일의 skip_start·crop 같은 손질 반영)."""
     stories = [x.strip() for x in story.split(",") if x.strip()]
     base = run_id or time.strftime("%Y%m%d-%H%M%S")
     runs = {sid: (base if len(stories) == 1 and run_id else f"{sid}-{base}") for sid in stories}
@@ -938,15 +948,18 @@ def main(story: str = "spinach", run_id: str = "", takes: int = 2, lipsync_on: b
     out = Path(os.environ.get("KIDLAB_OUT", "kidlab-out"))
     out.mkdir(parents=True, exist_ok=True)
     print("runs", runs)
-    vs = [voices.spawn(runs[sid], sid) for sid in stories]  # 목소리는 그림·영상과 따로 (동시에)
-    for sid, r in zip(stories, list(keyframes.map([runs[s] for s in stories], stories))):
-        print("keyframes", sid, r)
-    print("videos", videos.remote([[runs[sid], sid] for sid in stories], takes))
-    for v in vs:
-        print("voices", v.get())
+    if compose_only and not run_id:
+        raise SystemExit("--compose-only는 끝난 실행의 --run-id가 필요")
+    if not compose_only:
+        vs = [voices.spawn(runs[sid], sid) for sid in stories]  # 목소리는 그림·영상과 따로 (동시에)
+        for sid, r in zip(stories, list(keyframes.map([runs[s] for s in stories], stories))):
+            print("keyframes", sid, r)
+        print("videos", videos.remote([[runs[sid], sid] for sid in stories], takes))
+        for v in vs:
+            print("voices", v.get())
     for sid in stories:
         run = runs[sid]
-        if lipsync_on:
+        if lipsync_on and not compose_only:
             print("lipsync", lipsync.remote(run, sid))
         spec = json.loads((HERE / "stories" / f"{sid}.json").read_text())
         variants = ["talk", "silent"] if spec.get("ab") else ["talk"]  # ab: 같은 장면으로 말 있음/없음 두 판

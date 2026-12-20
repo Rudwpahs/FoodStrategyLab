@@ -78,7 +78,9 @@
       "line": "바삭하게 튀겨야 한대!",
       "lipsync": false,
       "sticker": "지글지글",
-      "sfx": "whoosh"
+      "sfx": "whoosh",
+      "skip_start": 0.6,
+      "crop": [0.167, 0, 0.7]
     },
     {
       "sec": 3,

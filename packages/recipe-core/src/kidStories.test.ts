@@ -19,6 +19,8 @@ interface Beat {
   lipsync?: boolean;
   sticker?: string;
   sfx?: string;
+  skip_start?: number;
+  crop?: [number, number, number];
 }
 
 describe('아이 영상 이야기 파일', () => {
@@ -73,6 +75,24 @@ describe('아이 영상 이야기 파일', () => {
           }
         }
         if (st.ab) expect((st.beats as Beat[]).some((b) => b.sticker)).toBe(true);
+      });
+
+      it('장면 손질(skip_start·crop)은 립싱크 없는 장면에만, 화면 안쪽으로', () => {
+        for (const b of st.beats as Beat[]) {
+          if (b.skip_start !== undefined || b.crop) expect(b.lipsync ?? false).toBe(false);
+          if (b.skip_start !== undefined) {
+            expect(b.skip_start).toBeGreaterThan(0);
+            expect(b.skip_start).toBeLessThanOrEqual(b.sec / 3);
+          }
+          if (b.crop) {
+            const [x, y, w] = b.crop;
+            expect(w).toBeGreaterThanOrEqual(0.5);
+            expect(x).toBeGreaterThanOrEqual(0);
+            expect(y).toBeGreaterThanOrEqual(0);
+            expect(x + w).toBeLessThanOrEqual(1);
+            expect(y + w).toBeLessThanOrEqual(1); // 9:16에서 높이 비율 = 너비 비율
+          }
+        }
       });
 
       it('배경음 파일이 있다', () => {
