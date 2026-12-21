@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { ZodError } from 'zod';
-import { HOOK_INFO, SAMPLE_RECIPES, STYLE_INFO, applyHook, buildAiPrompt, buildReelPromptPack, buildStyledScript, canRender, checkScript, estimateScriptSeconds, finalizeStory, generateTemplateScript, storyBlocked, storyTypeLabel, contentCandidates, instagramCaption, isHookType, isStyleId, parseAiScript, repetitionWarning, scriptForCandidate, suggestHooks, type Script } from '@mat-lab/recipe-core';
+import { HOOK_INFO, SAMPLE_RECIPES, findEfficacyClaims, STYLE_INFO, applyHook, buildAiPrompt, buildReelPromptPack, buildStyledScript, canRender, checkScript, estimateScriptSeconds, finalizeStory, generateTemplateScript, storyBlocked, storyTypeLabel, contentCandidates, instagramCaption, isHookType, isStyleId, parseAiScript, repetitionWarning, scriptForCandidate, suggestHooks, type Script } from '@mat-lab/recipe-core';
 import { BLOG_STYLES, BLOG_STYLE_INFO, EXPERT_QUESTIONS, IM_NOT_AI_COMMIT, blogQuantityIssues, buildBlogPost, buildExpertBlog, buildSocialCopy, blogStylePair, checkConsistency, findAiTells, isPolishableLine, lintBlog, polishPost, polishableBlogLines, type BlogStyle, type ExpertNotes } from '@mat-lab/publishing';
 import { BRAND } from '@mat-lab/recipe-core';
 import { Humanizer, verifyRewrites } from './humanize.ts';
@@ -872,6 +872,8 @@ export function createApp(repo: Repo, deps: AppDeps = { startRender }) {
     const caption = String(body.caption ?? '').trim();
     const bad = checkCaption(caption);
     if (bad) throw new HttpError(400, bad);
+    const efficacy = findEfficacyClaims(caption);
+    if (efficacy.length) throw new HttpError(400, `설명 글에 식품 효능 주장(${efficacy.join(', ')})이 있어요. 부당 광고가 될 수 있어 빼 주세요.`);
     // 설명 글을 고쳤어도 원본 레시피(또는 연구자 답변)에 없는 분량은 올릴 수 없다
     const wrongAmounts = blogQuantityIssues(repo.getRecipe(pid), repo.getExpertNotes(pid), caption);
     if (wrongAmounts.length) throw new HttpError(409, `설명 글에 ${wrongAmounts.join(', ')}이(가) 있어요. 원본 레시피의 분량만 쓸 수 있어요.`);
@@ -1131,6 +1133,11 @@ export function createApp(repo: Repo, deps: AppDeps = { startRender }) {
     if (status === 'scheduled' && Number.isNaN(Date.parse(scheduledAt))) throw new HttpError(400, '예약 시각을 입력해 주세요.');
     const dup = repo.listPublications(pid).find((p) => p.platform === platform && p.status === 'published' && p.scriptVersion === version);
     if (dup && status === 'published' && !body.confirmDuplicate) throw new HttpError(409, `이 콘텐츠는 이미 ${platform}에 게시됐어요 (${dup.url}). 다시 기록하려면 확인이 필요해요.`, 'duplicate');
+    // AI로 만든 실사풍 장면이 든 영상은 플랫폼 AI 표시를 켰다고 확인해야 기록한다 (인스타: 표시 없으면 추천 제외, 2026-12)
+    const aiLabel = body.aiLabel === true;
+    if (status === 'published' && platform !== 'naver' && repo.hasAiClips(pid) && !aiLabel) {
+      throw new HttpError(409, 'AI로 만든 장면이 들어간 영상이에요. 앱에서 올릴 때 AI 표시(인스타그램 \'AI 정보\', 유튜브 \'변경되거나 합성된 콘텐츠\')를 켜고 확인 칸에 체크해 주세요.');
+    }
     const script = repo.getScript(pid, version).script;
     const pub = repo.addPublication(pid, {
       renderId: render?.id ?? null,
@@ -1143,6 +1150,7 @@ export function createApp(repo: Repo, deps: AppDeps = { startRender }) {
       style: script.style ?? '',
       hookType: script.hookType ?? '',
       note: String(body.note ?? '').slice(0, 500),
+      aiLabel,
     });
     res.status(201).json(pub);
   });

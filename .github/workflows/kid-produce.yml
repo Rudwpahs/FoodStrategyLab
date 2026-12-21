@@ -19,9 +19,9 @@ on:
         required: false
         default: ''
       takes:
-        description: '장면마다 만들 판 수 (자동 심사가 고름)'
+        description: '장면마다 처음 만들 판 수. 한 판씩 만들어 심사하고, 불합격일 때만 같은 수만큼 더 만든다'
         required: false
-        default: '2'
+        default: '1'
       lipsync:
         description: '립싱크 (true/false)'
         required: false
@@ -92,7 +92,7 @@ jobs:
           FLAG="--lipsync-on"
           [ "${LIPSYNC}" = "false" ] && FLAG="--no-lipsync-on"
           [ "$COMPOSE_ONLY" = "true" ] && FLAG="$FLAG --compose-only"
-          modal run tools/kid-lab/produce.py --story "$STORY" --run-id "$RID" --takes "${TAKES:-2}" $FLAG "${REDO[@]}"
+          modal run tools/kid-lab/produce.py --story "$STORY" --run-id "$RID" --takes "${TAKES:-1}" $FLAG "${REDO[@]}"
       - name: 사용량 (제작 뒤)
         if: always()
         run: modal billing summary --for "this month" || true

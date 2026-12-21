@@ -1,3 +1,4 @@
+import { findEfficacyClaims } from './wordLists.ts';
 import type { RecipeInput, Script } from './types.ts';
 import { BRAND, NOTE_LEADS } from './brand.ts';
 import { formatIngredient, splitSentences } from './format.ts';
@@ -278,6 +279,17 @@ export function checkScript(recipe: RecipeInput, script: Script): Issue[] {
         code: 'safety',
         sceneId: scene.id,
         message: `안전 관련 표현(${safety.join(', ')})이 있습니다. 가열·보관·위생 정보를 따로 확인하세요.`,
+      });
+    }
+
+    // 식품 효능 주장은 승인할 수 없다 (아이가 말해도 같다: "키 커요", "머리가 좋아져")
+    const efficacy = findEfficacyClaims(sceneText);
+    if (efficacy.length) {
+      issues.push({
+        level: 'error',
+        code: 'claim',
+        sceneId: scene.id,
+        message: `식품 효능 주장(${efficacy.join(', ')})이 있습니다. 일반 식품에 효능을 말하면 부당 광고가 될 수 있어 뺍니다.`,
       });
     }
 

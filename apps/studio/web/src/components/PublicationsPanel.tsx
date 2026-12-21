@@ -25,9 +25,12 @@ export const PublicationsPanel: React.FC<{ project: ProjectDetail; reload: () =>
   const render = project.renders.find((r) => r.status === 'done' && r.scriptVersion === project.latest?.version);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [when, setWhen] = useState('');
+  // AI로 만든 장면이 든 영상: 앱에서 올릴 때 플랫폼 AI 표시를 켰는지 확인받는다 (인스타그램은 표시가 없으면 추천에서 뺌)
+  const aiClips = Object.values(project.sceneMedia ?? {}).some((m) => /\.ai\./.test(m.url));
+  const [aiLabel, setAiLabel] = useState<Record<string, boolean>>({});
 
   const record = async (platform: Publication['platform'], status: 'published' | 'scheduled') => {
-    const body = status === 'published' ? { platform, status, url: urls[platform] ?? '' } : { platform, status, scheduledAt: when };
+    const body = status === 'published' ? { platform, status, url: urls[platform] ?? '', aiLabel: aiLabel[platform] === true } : { platform, status, scheduledAt: when };
     let r: Publication | undefined;
     try {
       r = await api.addPublication(project.id, body);
@@ -39,11 +42,19 @@ export const PublicationsPanel: React.FC<{ project: ProjectDetail; reload: () =>
     if (r) {
       notify(status === 'published' ? '게시 기록을 남겼어요' : '예약을 기록했어요');
       setUrls((u) => ({ ...u, [platform]: '' }));
+      setAiLabel((a) => ({ ...a, [platform]: false }));
       await reload();
     }
   };
 
   const img = (f: string) => (render ? renderFile(render.id, f) : '');
+  const labelBox = (platform: 'instagram' | 'youtube', what: string) => (
+    <label className="row small">
+      <input type="checkbox" checked={aiLabel[platform] === true} onChange={(e) => setAiLabel({ ...aiLabel, [platform]: e.target.checked })} disabled={!approved} />
+      앱에서 올릴 때 AI 표시({what})를 켰어요{aiClips ? ' (AI로 만든 장면이 있어서 꼭 필요해요)' : ''}
+    </label>
+  );
+  const needLabel = (platform: 'instagram' | 'youtube') => aiClips && aiLabel[platform] !== true;
 
   return (
     <div className="stack">
@@ -51,13 +62,15 @@ export const PublicationsPanel: React.FC<{ project: ProjectDetail; reload: () =>
 
       <div className="card stack">
         <h2 style={{ margin: 0 }}>인스타그램 릴스 게시</h2>
+        {aiClips && <div className="issue warning">AI로 만든 장면이 들어간 영상이에요. 인스타그램은 진짜처럼 보이는 AI 영상에 'AI 정보' 표시가 없으면 추천에서 빼요. 앱에서 올릴 때 표시를 켜고, 자동으로 올렸다면 게시물에 표시가 붙었는지 앱에서 확인해 주세요.</div>}
         <InstagramPublish key={render?.id ?? "none"} renderId={render?.id ?? null} approved={approved} onPublished={reload} />
         <SchedulePost projectId={project.id} renderId={render?.id ?? null} approved={approved} />
         <div className="muted small">인스타그램 앱에서 직접 올렸다면 게시물 주소를 기록해 주세요.</div>
         <div className="row">
           <input type="url" placeholder="https://www.instagram.com/reel/…" value={urls.instagram ?? ''} onChange={(e) => setUrls({ ...urls, instagram: e.target.value })} style={{ flex: 1 }} disabled={!approved} />
-          <button className="btn primary small" disabled={!approved || !urls.instagram} onClick={() => record('instagram', 'published')}>게시 기록</button>
+          <button className="btn primary small" disabled={!approved || !urls.instagram || needLabel('instagram')} onClick={() => record('instagram', 'published')}>게시 기록</button>
         </div>
+        {labelBox('instagram', "'AI 정보'")}
         <div className="row small">
           예약 메모
           <input type="datetime-local" aria-label="인스타그램 예약 메모 날짜와 시간" value={when} onChange={(e) => setWhen(e.target.value)} disabled={!approved} />
@@ -99,8 +112,9 @@ export const PublicationsPanel: React.FC<{ project: ProjectDetail; reload: () =>
         <h2 style={{ margin: 0 }}>유튜브 쇼츠 게시</h2>
         <div className="row">
           <input type="url" placeholder="https://www.youtube.com/shorts/…" value={urls.youtube ?? ''} onChange={(e) => setUrls({ ...urls, youtube: e.target.value })} style={{ flex: 1 }} disabled={!approved} />
-          <button className="btn primary small" disabled={!approved || !urls.youtube} onClick={() => record('youtube', 'published')}>게시 기록</button>
+          <button className="btn primary small" disabled={!approved || !urls.youtube || needLabel('youtube')} onClick={() => record('youtube', 'published')}>게시 기록</button>
         </div>
+        {labelBox('youtube', "'변경되거나 합성된 콘텐츠'")}
       </div>
 
       <div className="card stack">
@@ -124,6 +138,7 @@ const PublicationRow: React.FC<{ pub: Publication; onSaved: () => Promise<void> 
         <b>{PLATFORM_LABEL[pub.platform]}</b>
         <span className="badge">{pub.status === 'published' ? '게시됨' : `예약 ${new Date(pub.scheduledAt).toLocaleString('ko-KR')}`}</span>
         <span>대본 v{pub.scriptVersion}</span>
+        {pub.aiLabel && <span className="badge">AI 표시 켬</span>}
         {pub.url && (
           <a href={pub.url} target="_blank" rel="noreferrer">
             {pub.url}

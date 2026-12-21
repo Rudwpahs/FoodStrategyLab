@@ -42,7 +42,11 @@ VIDEO_MODEL = "Wan-AI/Wan2.2-I2V-A14B-Diffusers"
 LORA_REPO = "lightx2v/Wan2.2-Lightning"
 LORA_DIR = "Wan2.2-I2V-A14B-4steps-lora-rank64-Seko-V1"
 JUDGE_MODEL = "claude-opus-5-5"
-JUDGE_PRICE = (4.0, 20.0)  # 달러 / 백만 토큰 (입력, 출력) — apps/studio/server/claudeUsage.ts와 같은 값
+# 1차로 싼 모델이 보고, 분명히 불량(최고 점수 SCREEN_REJECT 이하)이면 거기서 떨어뜨린다. 합격·애매한 것만 위 모델이 다시 본다
+# (합격 판정은 늘 위 모델이 내려 음식·얼굴 품질 기준은 그대로)
+SCREEN_MODEL = "claude-haiku-5-5"
+SCREEN_REJECT = 3
+PRICES = {"claude-opus-5-5": (4.0, 20.0), "claude-haiku-5-5": (0.1, 0.5)}  # 달러 / 백만 토큰 — claudeUsage.ts와 같은 값
 # 추정용 초당 요금 (modal.com/pricing, 2026-12). 실제 청구는 GitHub 작업의 예산 확인 단계가 Modal에서 읽는다
 GPU_PER_S = {"H100": 0.001192, "L40S": 0.000542, "L4": 0.000206, "CPU": 0.00006}
 VW, VH = 720, 1280
@@ -50,7 +54,7 @@ FPS_SRC, FPS_OUT = 16, 32
 CARD_S = 10  # 이야기 파일의 card_sec이 있으면 그 값
 DEFAULT_SETTING = "hanok courtyard, winter daylight"
 KF_ROUNDS = 3  # 첫 그림 후보를 2장씩 최대 몇 번 만들지
-MAX_RETRY_ROUNDS = 1  # 테이크 상한 = takes × (1 + 이 값). 테이크는 하나씩 만들어 합격하면 바로 멈춘다
+MAX_RETRY_ROUNDS = 2  # 테이크 상한 = takes × (1 + 이 값). 테이크는 하나씩 만들어 합격하면 바로 멈춘다 (기본 1판 + 불합격 때 2판까지)
 
 GIRL_LOCK = ("a 3-year-old Korean toddler girl with a short black bob and straight bangs, wearing a close-fitting cream "
              "ribbed knit bonnet that hugs her head, with ear flaps and a small rounded top and no pompom, its cream ties "
@@ -188,17 +192,31 @@ class Judge:
             "floating objects (an adult's hands and forearms are fine only when the task mentions them); nothing scary or unsafe. Score each candidate 0-10. A candidate is usable only if it "
             "has no clear defect a viewer would notice. Reply with JSON only: "
             '{"scores": [..], "best": <index>, "ok": <true if the best one is usable>, "problems": "<short note>"}')})
-        try:
-            r = self.client.messages.create(model=JUDGE_MODEL, max_tokens=2000,
-                                            messages=[{"role": "user", "content": content}])
+        def ask(model):
+            r = self.client.messages.create(model=model, max_tokens=2000, messages=[{"role": "user", "content": content}])
             self.calls += 1
-            self.usd += (r.usage.input_tokens * JUDGE_PRICE[0] + r.usage.output_tokens * JUDGE_PRICE[1]) / 1e6
+            price = PRICES[model]
+            self.usd += (r.usage.input_tokens * price[0] + r.usage.output_tokens * price[1]) / 1e6
             text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
-            out = json.loads(text[text.find("{"): text.rfind("}") + 1])
-            out["best"] = int(out.get("best", 0))
-            if not 0 <= out["best"] < len(groups):
-                out["best"] = 0
-            out["ok"] = bool(out.get("ok", False))
+            o = json.loads(text[text.find("{"): text.rfind("}") + 1])
+            o["best"] = int(o.get("best", 0))
+            if not 0 <= o["best"] < len(groups):
+                o["best"] = 0
+            o["ok"] = bool(o.get("ok", False))
+            o["model"] = model
+            return o
+
+        try:
+            out = None
+            try:  # 1차: 싼 모델. 분명한 불량이면 비싼 심사 없이 바로 다시 만든다
+                first = ask(SCREEN_MODEL)
+                top = max([float(x) for x in first.get("scores") or [0]])
+                if not first["ok"] and top <= SCREEN_REJECT:
+                    out = first
+            except Exception as e:  # noqa: BLE001 — 1차가 안 되면 바로 2차로
+                print("screen judge error", str(e)[:200])
+            if out is None:
+                out = ask(JUDGE_MODEL)
         except Exception as e:  # noqa: BLE001 — 심사가 안 돼도 제작은 계속 (기록만)
             out = {**fallback, "problems": f"judge error: {str(e)[:200]}"}
         self.notes.append({"label": label, **out})
@@ -264,7 +282,7 @@ def keyframes(run_id: str, sid: str) -> dict:
 # ───────────────────────── 2) 영상 ─────────────────────────
 @app.function(image=gen_image, gpu="H100", volumes={MODELS: models, OUT: outputs}, secrets=[claude_secret],
               timeout=6000, memory=98304)
-def videos(jobs: list[list[str]], takes: int = 2) -> dict:
+def videos(jobs: list[list[str]], takes: int = 1) -> dict:
     """jobs = [[run_id, story], ...]. 큰 영상 모델을 한 번만 올려 여러 이야기를 이어서 만든다 (올리는 데 약 220초)."""
     import torch
     from diffusers import WanImageToVideoPipeline
@@ -915,7 +933,7 @@ def fetch(run_id: str, names: list[str]) -> dict[str, bytes]:
 
 
 @app.local_entrypoint()
-def main(story: str = "spinach", run_id: str = "", takes: int = 2, lipsync_on: bool = True,
+def main(story: str = "spinach", run_id: str = "", takes: int = 1, lipsync_on: bool = True,
          redo_from: str = "", redo_beats: str = "", redo_lines: str = "", compose_only: bool = False):
     """story는 쉼표로 여러 편 (예: spinach,jeon,egg) — 영상 모델을 한 번만 올려 묶어 만든다.
     redo_from + redo_beats: 이전 실행에서 고른 장면만 다시 (예: --redo-from spinach-49181374429 --redo-beats 1,2,3).

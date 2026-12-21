@@ -41,6 +41,7 @@ const pub = (projectId: number, publishedAt: string, over: Partial<Publication> 
   hookType: 'mistake',
   metrics: {},
   note: '',
+  aiLabel: false,
   createdAt: publishedAt,
   ...over,
 });

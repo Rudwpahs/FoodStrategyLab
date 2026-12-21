@@ -470,6 +470,15 @@ describe('생성 AI 클립이 든 영상 승인 (원칙 1)', () => {
     expect(JSON.stringify(blocked.body)).toContain('AI 클립');
     const ok = await call('POST', `/projects/${pid}/reviews`, { version: 1, reviewer: '이희재', checklist: { ...allChecked, aiClips: true }, decision: 'approved' });
     expect(ok.status).toBe(200);
+    expect((await call('POST', `/projects/${pid}/renders`)).status).toBeLessThan(300);
+    // 게시 기록: 플랫폼 AI 표시를 켰다는 확인 없이는 남길 수 없다 (인스타그램은 표시 없으면 추천에서 뺌)
+    const url = 'https://www.instagram.com/reel/aiclip1';
+    const noLabel = await call('POST', `/projects/${pid}/publications`, { platform: 'instagram', url });
+    expect(noLabel.status).toBe(409);
+    expect(JSON.stringify(noLabel.body)).toContain('AI 표시');
+    const labeled = await call('POST', `/projects/${pid}/publications`, { platform: 'instagram', url, aiLabel: true });
+    expect(labeled.status).toBe(201);
+    expect(labeled.body.aiLabel).toBe(true);
   });
 
   it('직접 찍은 영상만 있으면 지금처럼 4개 항목으로 승인된다', async () => {

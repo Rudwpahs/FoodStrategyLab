@@ -153,6 +153,9 @@ export function openDb(file: string): Db {
   if (!cols.has('polish_json')) db.exec("ALTER TABLE projects ADD COLUMN polish_json TEXT NOT NULL DEFAULT '{}'");
   // AI 이야기 대본 후보 (Claude가 쓴 초안). 목록을 볼 때마다 지금 레시피로 다시 대조한다
   if (!cols.has('stories_json')) db.exec("ALTER TABLE projects ADD COLUMN stories_json TEXT NOT NULL DEFAULT '[]'");
+  // 게시 기록: 플랫폼의 AI 표시(인스타 'AI 정보', 유튜브 '변경·합성 콘텐츠')를 켰는지 (AI 클립이 든 영상은 꼭)
+  const pubCols = new Set((db.prepare('PRAGMA table_info(publications)').all() as { name: string }[]).map((c) => c.name));
+  if (!pubCols.has('ai_label')) db.exec('ALTER TABLE publications ADD COLUMN ai_label INTEGER NOT NULL DEFAULT 0');
   // 계정 역할: 연구자(researcher) 계정이 하나라도 있으면 승인은 연구자 계정만 할 수 있다
   const userCols = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name));
   if (!userCols.has('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'member'");

@@ -130,6 +130,8 @@ export interface Publication {
   hookType: string;
   metrics: Record<string, number>;
   note: string;
+  /** 플랫폼 AI 표시를 켰다고 확인했는지 */
+  aiLabel: boolean;
   createdAt: string;
 }
 
@@ -148,6 +150,7 @@ function toPublication(r: Row): Publication {
     hookType: String(r.hook_type),
     metrics: JSON.parse(String(r.metrics_json || '{}')) as Record<string, number>,
     note: String(r.note),
+    aiLabel: Number(r.ai_label ?? 0) === 1,
     createdAt: String(r.created_at),
   };
 }
@@ -456,10 +459,10 @@ export class Repo {
     return (this.db.prepare('SELECT * FROM publications ORDER BY id DESC').all() as Row[]).map(toPublication);
   }
 
-  addPublication(id: number, p: Omit<Publication, 'id' | 'projectId' | 'createdAt' | 'metrics'>): Publication {
+  addPublication(id: number, p: Omit<Publication, 'id' | 'projectId' | 'createdAt' | 'metrics' | 'aiLabel'> & { aiLabel?: boolean }): Publication {
     const res = this.db
-      .prepare('INSERT INTO publications (project_id, render_id, script_version, platform, status, url, scheduled_at, published_at, style, hook_type, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, p.renderId, p.scriptVersion, p.platform, p.status, p.url, p.scheduledAt, p.publishedAt, p.style, p.hookType, p.note, now());
+      .prepare('INSERT INTO publications (project_id, render_id, script_version, platform, status, url, scheduled_at, published_at, style, hook_type, note, ai_label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, p.renderId, p.scriptVersion, p.platform, p.status, p.url, p.scheduledAt, p.publishedAt, p.style, p.hookType, p.note, p.aiLabel ? 1 : 0, now());
     this.logEvent(id, 'publish', `${p.platform} ${p.status === 'published' ? '게시 기록' : '예약 기록'}${p.url ? ` (${p.url})` : ''}`);
     return this.listPublications(id).find((x) => x.id === Number(res.lastInsertRowid))!;
   }

@@ -142,3 +142,16 @@ describe('조리 단계 순서', () => {
     expect(checkScript(repeat, s).some((i) => i.code === 'step' && i.level === 'error')).toBe(true);
   });
 });
+
+describe('식품 효능 주장', () => {
+  it('아이 성장·두뇌·면역 같은 효능 주장은 오류 (승인 불가), 띄어쓰기가 달라도 찾는다', () => {
+    for (const line of ['이거 먹으면 키가 커요', '머리가좋아지는 맛이야', '면역력에 최고!']) {
+      const claims = checkScript(base, script(line)).filter((i) => i.code === 'claim' && i.level === 'error');
+      expect(claims, line).toHaveLength(1);
+    }
+  });
+
+  it('맛 표현은 그대로 둔다', () => {
+    expect(checkScript(base, script('고소하고 바삭한 맛이야')).filter((i) => i.code === 'claim')).toEqual([]);
+  });
+});

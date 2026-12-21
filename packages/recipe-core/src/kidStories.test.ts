@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_RECIPES } from './samples.ts';
+import { findEfficacyClaims } from './wordLists.ts';
 
 const dir = path.resolve(import.meta.dirname, '../../../tools/kid-lab/stories');
 const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
@@ -58,6 +59,10 @@ describe('아이 영상 이야기 파일', () => {
           if (b.line) expect(['girl', 'boy']).toContain(b.speaker);
           if (b.lipsync) expect(b.line).toBeTruthy();
         }
+      });
+
+      it('대사에 식품 효능 주장이 없다 (키·두뇌·면역 등)', () => {
+        for (const b of st.beats as Beat[]) expect(findEfficacyClaims(b.line ?? '')).toEqual([]);
       });
 
       it('대사·화면 설명에 분량·숫자를 넣지 않는다 (분량은 카드에서만)', () => {
