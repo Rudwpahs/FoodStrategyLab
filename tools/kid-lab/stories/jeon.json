@@ -43,7 +43,7 @@
       "sec": 3,
       "start": "keyframe",
       "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; an empty round metal cooling rack lies on the table in front of them; each child holds small kid chopsticks upright and leans forward, staring at the empty rack with sparkling, excited eyes. No stove, no fire.",
-      "motion": "Both children bounce a little in their seats with excitement and tap their chopsticks together once, eyes fixed on the empty rack, mouths closed in eager smiles. Quick lively motion, static camera.",
+      "motion": "The boy leans toward the empty rack first and the girl follows a split second later; both bounce a little in their seats and tap their chopsticks together once, eyes fixed on the rack, mouths closed in eager smiles. Warm window light falls on the empty rack. Slow gentle push-in.",
       "speaker": "girl",
       "line": "전 언제 와?",
       "lipsync": true,
@@ -54,8 +54,8 @@
       "sec": 3,
       "start": "keyframe",
       "no_kids": true,
-      "scene": "Close-up of a wide black frying pan on a portable electric induction cooktop on a wooden counter in a cozy traditional Korean hanok kitchen, warm window daylight, no gas flame: plenty of shimmering hot oil in the pan; an adult's hand in a cream sleeve holds a large spoon and spreads orange-red kimchi batter full of chopped red kimchi pieces into one thin wide circle; the edges already sizzle with small bubbles. Only the adult's hand and forearm are visible.",
-      "motion": "The adult's hand spreads the reddish kimchi batter outward into a thin wide circle with the back of the spoon while the oil sizzles and bubbles at the edges, then the hand lifts away out of frame. Steady close-up, static camera.",
+      "scene": "Close-up of a wide black frying pan on a portable electric induction cooktop on a wooden counter in a cozy traditional Korean hanok kitchen, warm window daylight, no gas flame: plenty of shimmering hot oil in the pan; an adult's hand in a cream sleeve holds a large spoon and spreads orange-red kimchi batter full of chopped red kimchi pieces into one thin wide circle; the edges already sizzle with small bubbles. Only the adult's hand and forearm are visible. Warm light glints on the bubbling oil and the red batter, the brightest spot in the frame.",
+      "motion": "The adult's hand presses the reddish kimchi batter outward into a thin wide circle with the back of the spoon while the oil sizzles and bubbles at the edges; the hand lifts away out of frame, and the oil keeps bubbling and a thin wisp of steam keeps rising after it. Slow steady push-in toward the pan.",
       "speaker": "boy",
       "line": "얇게 펴서 부친대!",
       "lipsync": false,
@@ -67,18 +67,19 @@
       "start": "keyframe",
       "no_kids": true,
       "scene": "Close-up at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight: an adult's hands in a cream sleeve gently lay one thin reddish-orange Korean kimchi pancake (kimchijeon) with chopped red kimchi pieces and green scallion bits visible all through it, crispy dark-golden lacy edges, not yellow, no egg, flat onto a round metal cooling rack on the table. Only the adult's hands and forearms are visible.",
-      "motion": "The adult's hands set the reddish kimchi pancake down flat on the cooling rack and pull away out of frame. Steady close-up, static camera.",
+      "motion": "The adult's hands lower the thin reddish kimchi pancake onto the cooling rack; it lands flat and its lacy crispy edges settle a moment later while a little steam drifts up, then the hands pull away out of frame. Steady close-up, static camera.",
       "speaker": "girl",
       "line": "와, 한 장 왔다!",
       "lipsync": false,
       "sticker": "한 장 도착!",
-      "sfx": "ding"
+      "sfx": "ding",
+      "sfx_at": 2.4
     },
     {
       "sec": 3,
       "start": "keyframe",
       "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the round metal cooling rack in front of them is empty except for a few small red kimchi crumbs; both children cover their mouths with both hands, eyes wide and sparkling, cheeks full, looking at each other.",
-      "motion": "Both children keep both hands pressed over their mouths and chew, glance at each other with wide eyes, then slowly turn to look at the camera, hands still over their mouths. Static camera.",
+      "motion": "Both children keep both hands pressed over their mouths and chew; the boy glances at the girl first and she glances back a split second later with wide eyes, then both slowly turn to look at the camera, hands still over their mouths. Static camera.",
       "speaker": "boy",
       "line": "우린 아무것도 안 먹었어.",
       "lipsync": false,
@@ -100,16 +101,23 @@
       "sec": 3,
       "start": "keyframe",
       "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight, laughing; together they hold up one thin reddish-orange Korean kimchi pancake (kimchijeon) with chopped red kimchi pieces and green scallion bits visible all through it, crispy dark-golden lacy edges, not yellow, no egg, between them toward the camera; crumbs on the table and on their clothes.",
-      "motion": "Both children burst into happy giggles and lift the reddish kimchi pancake a little higher together, then each takes a small crunchy bite from its edge. Gentle slow push-in.",
+      "motion": "Both children burst into happy giggles and lift the reddish kimchi pancake a little higher together, then each takes a small crunchy bite from its crispy edge. Gentle slow push-in that ends close on the crispy red pancake and their happy faces.",
       "speaker": "boy",
       "line": "한 장씩 펴 놔야 바삭하대!",
       "lipsync": true,
       "sticker": "바삭바삭 냠!",
-      "sfx": "ding"
+      "sfx": "pop",
+      "sfx_at": 2.5
     }
   ],
   "setting": "cozy traditional Korean hanok kitchen, warm window daylight, quick lively motion",
   "card_sec": 6,
   "title": "전 지킴이 남매",
-  "card_photo": 2
+  "card_photo": 2,
+  "hush": [
+    [
+      16.9,
+      18.0
+    ]
+  ]
 }

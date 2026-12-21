@@ -20,6 +20,7 @@ interface Beat {
   sticker?: string;
   sfx?: string;
   skip_start?: number;
+  sfx_at?: number;
   crop?: [number, number, number];
 }
 
@@ -94,6 +95,23 @@ describe('아이 영상 이야기 파일', () => {
             expect(x + w).toBeLessThanOrEqual(1);
             expect(y + w).toBeLessThanOrEqual(1); // 9:16에서 높이 비율 = 너비 비율
           }
+        }
+      });
+
+      it('연출: 효과음 시각은 장면 안, 음악 비우기는 장면 길이 안', () => {
+        const beats = st.beats as Beat[];
+        for (const b of beats) {
+          if (b.sfx_at !== undefined) {
+            expect(b.sfx).toBeTruthy();
+            expect(b.sfx_at).toBeGreaterThanOrEqual(0);
+            expect(b.sfx_at).toBeLessThan(b.sec);
+          }
+        }
+        const scene = beats.reduce((a, b) => a + b.sec, 0);
+        for (const [a, z] of (st.hush ?? []) as [number, number][]) {
+          expect(a).toBeLessThan(z);
+          expect(a).toBeGreaterThanOrEqual(0);
+          expect(z).toBeLessThanOrEqual(scene);
         }
       });
 

@@ -757,6 +757,10 @@ def compose(run_id: str, sid: str, variant: str = "talk") -> dict:
         fc += f"[{cur}][{idx}:v]overlay=0:0:enable='between(t,{s0:.3f},{s1:.3f})'[s{i}];"
         cur, idx = f"s{i}", idx + 1
         lines.append((i, float(starts[i]) + vi["offset"], rd / f"line{i}.wav"))
+        if b.get("sfx") and b.get("sfx_at") is not None:  # 대사 판 효과음: 동작 순간에, 대사가 끝난 뒤에만 (받아쓰기 검사 보호)
+            at = max(float(b["sfx_at"]), vi["offset"] + vi["lead"] + vi["speech"] + 0.1)
+            if at <= b["sec"] - 0.1:
+                cues.append((float(starts[i]) + at, f"/sfx/{b['sfx']}.wav"))
     ff(*inputs, "-filter_complex", fc.rstrip(";"), "-map", f"[{cur}]", "-c:v", "libx264", "-pix_fmt", "yuv420p",
        "-r", str(FPS_OUT), "-t", f"{scene_s}", str(w / "scenes.mp4"))
     ff("-loop", "1", "-i", str(w / "card.png"), "-t", str(card_s), "-vf", f"fps={FPS_OUT},format=yuv420p",
@@ -768,6 +772,8 @@ def compose(run_id: str, sid: str, variant: str = "talk") -> dict:
     bgm = f"/bgm/{st['bgm']}.mp3"
     music_gain = (-22.0 if silent else -26.0) - active_rms_db(pcm(bgm)[: 48000 * 20])
     ain, afc, vl = ["-stream_loop", "-1", "-i", bgm], "", []
+    # 절정 직전 음악 비우기 (이야기 파일 hush: [[시작, 끝], ...] 초) — 가장 큰 순간을 살린다
+    hush = "".join(f"volume=enable='between(t,{a},{b})':volume=0.2," for a, b in st.get("hush", []))
     if silent:  # 대사 대신 효과음 (-17dB), 음악은 더킹 없이 조금 크게
         for k, (at, wav) in enumerate(cues):
             x = pcm(wav)
@@ -777,7 +783,7 @@ def compose(run_id: str, sid: str, variant: str = "talk") -> dict:
                     f"apad[v{k}];")
             vl.append(f"[v{k}]")
         afc += (f"[0:a]aresample=48000,aformat=channel_layouts=mono,volume={music_gain:.2f}dB,atrim=0:{total},"
-                f"afade=t=out:st={total - 1.5}:d=1.5[m];")
+                f"{hush}afade=t=out:st={total - 1.5}:d=1.5[m];")
         afc += (f"[m]{''.join(vl)}amix=inputs={len(vl) + 1}:normalize=0,atrim=0:{total},alimiter=limit=0.89:level=false,"
                 "aformat=channel_layouts=stereo[mix]")
     for k, (i, at, wav) in enumerate(lines):
@@ -788,9 +794,16 @@ def compose(run_id: str, sid: str, variant: str = "talk") -> dict:
                 f"afade=t=out:st={d - 0.008:.3f}:d=0.008,adelay={ms}|{ms},apad[v{k}];")
         vl.append(f"[v{k}]")
     if not silent:
+        for j, (at, wav) in enumerate(cues):  # 동작 효과음 (-19dB, 대사보다 조금 작게)
+            x = pcm(wav)
+            gain, ms, k = -19.0 - active_rms_db(x), int(at * 1000), len(lines) + 1 + j
+            ain += ["-i", wav]
+            afc += (f"[{k}:a]aresample=48000,aformat=channel_layouts=mono,volume={gain:.2f}dB,adelay={ms}|{ms},"
+                    f"apad[x{j}];")
+            vl.append(f"[x{j}]")
         afc += "".join(vl) + f"amix=inputs={len(vl)}:normalize=0,atrim=0:{total},alimiter=limit=0.89:level=false,asplit=2[vmix][vkey];"
         afc += (f"[0:a]aresample=48000,aformat=channel_layouts=mono,volume={music_gain:.2f}dB,atrim=0:{total},"
-                f"afade=t=out:st={total - 1.5}:d=1.5[m];[m][vkey]sidechaincompress=threshold=0.006:ratio=20:attack=10:"
+                f"{hush}afade=t=out:st={total - 1.5}:d=1.5[m];[m][vkey]sidechaincompress=threshold=0.006:ratio=20:attack=10:"
                 f"release=350[md];[vmix][md]amix=inputs=2:normalize=0,atrim=0:{total},aformat=channel_layouts=stereo[mix]")
     ff(*ain, "-filter_complex", afc, "-map", "[mix]", "-ar", "48000", "-c:a", "pcm_f32le", str(w / "premaster.wav"))
     m = loud(w / "premaster.wav")
