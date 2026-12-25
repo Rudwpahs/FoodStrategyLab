@@ -7,7 +7,7 @@ import { FPS, type SceneTiming } from './timeline.ts';
  * 브라우저 미리보기(<Audio volume>)와 서버 렌더(ffmpeg volume 식)가 같은 값을 쓴다.
  * 서버는 대사·효과음만으로 영상을 만든 뒤 자동 품질 검사를 하고, 그다음에 음악을 섞는다 (음악이 대사 잘림 검사를 흐리지 않게).
  */
-export const MUSIC_TRACKS = ['ukulele', 'upbeat', 'pizzicato', 'musicbox'] as const;
+export const MUSIC_TRACKS = ['ukulele', 'upbeat', 'pizzicato', 'musicbox', 'applecider'] as const;
 export type MusicTrack = (typeof MUSIC_TRACKS)[number];
 export const isMusicTrack = (v: unknown): v is MusicTrack => (MUSIC_TRACKS as readonly unknown[]).includes(v);
 
@@ -16,6 +16,7 @@ export const MUSIC_LABELS: Record<MusicTrack, string> = {
   upbeat: '신나는 리듬',
   pizzicato: '궁금한 현악 피치카토',
   musicbox: '따뜻한 오르골',
+  applecider: '포근한 어쿠스틱',
 };
 
 /**
