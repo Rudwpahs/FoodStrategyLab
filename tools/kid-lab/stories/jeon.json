@@ -78,7 +78,7 @@
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the round metal cooling rack in front of them is empty except for a few small red kimchi crumbs; both children cover their mouths with both hands, eyes wide and sparkling, cheeks full, looking at each other.",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the round metal cooling rack in front of them is empty except for a few tiny crispy golden-brown pancake crumbs; both children cover their mouths with both hands, eyes wide and sparkling, cheeks full, looking at each other.",
       "motion": "Both children keep both hands pressed over their mouths and chew; the boy glances at the girl first and she glances back a split second later with wide eyes, then both slowly turn to look at the camera, hands still over their mouths. Static camera.",
       "speaker": "boy",
       "line": "우린 아무것도 안 먹었어.",
@@ -89,8 +89,8 @@
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the round metal cooling rack in front of them is empty again with red kimchi crumbs; the girl has a small piece of red kimchi stuck on her cheek and the boy has crumbs on his chin; both look straight at the camera with wide innocent eyes.",
-      "motion": "The girl shakes her head side to side quickly with a serious innocent face while the boy nods along beside her, crumbs on his chin. Static camera.",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the round metal cooling rack in front of them is empty again except for tiny crispy golden-brown pancake crumbs; the girl has two or three tiny crispy golden-brown pancake crumbs at the corner of her mouth and the boy has a few on his chin; their faces are otherwise clean: no red marks, no sauce, no smears, nothing red on their skin; both look straight at the camera with wide innocent eyes.",
+      "motion": "The girl shakes her head side to side quickly with a serious innocent face, a tiny crumb still at the corner of her mouth, while the boy nods along beside her a split second later. Static camera.",
       "speaker": "girl",
       "line": "정말 안 먹었어!",
       "lipsync": true,

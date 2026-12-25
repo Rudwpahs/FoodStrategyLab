@@ -61,8 +61,11 @@ describe('아이 영상 이야기 파일', () => {
         }
       });
 
-      it('대사에 식품 효능 주장이 없다 (키·두뇌·면역 등)', () => {
-        for (const b of st.beats as Beat[]) expect(findEfficacyClaims(b.line ?? '')).toEqual([]);
+      it('대사·화면 글자에 식품 효능 주장이 없다 (키·두뇌·면역 등)', () => {
+        for (const b of st.beats as Beat[]) {
+          expect(findEfficacyClaims(b.line ?? '')).toEqual([]);
+          expect(findEfficacyClaims(b.sticker ?? '')).toEqual([]);
+        }
       });
 
       it('대사·화면 설명에 분량·숫자를 넣지 않는다 (분량은 카드에서만)', () => {

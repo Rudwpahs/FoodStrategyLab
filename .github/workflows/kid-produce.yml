@@ -80,6 +80,9 @@ jobs:
         run: |
           if [ "$COMPOSE_ONLY" = "true" ]; then
             python3 tools/kid-lab/budget_check.py --videos 0 --reserve 0.5
+          elif [ -n "$REDO_FROM" ] && [ -z "$REDO_BEATS" ]; then
+            # 대사만 다시(목소리·입 맞추기, L4 몇 분): 영상 생성이 없어 1달러만 확인
+            python3 tools/kid-lab/budget_check.py --videos 0 --reserve 1
           else
             python3 tools/kid-lab/budget_check.py --videos "$(echo "$STORY" | tr ',' '\n' | grep -c .)" --reserve "${RESERVE:-5}"
           fi

@@ -54,7 +54,6 @@
   },
   "setting": "cozy traditional Korean hanok kitchen, warm window daylight, quick lively motion",
   "card_sec": 6,
-  "ab": true,
   "title": "호두 소리 탐정",
   "beats": [
     {
@@ -112,7 +111,7 @@
       "speaker": "boy",
       "line": "고소하고 바삭한 맛이야.",
       "lipsync": true,
-      "sticker": "머리 좋아짐?",
+      "sticker": "고소바삭",
       "sfx": "pop"
     },
     {
