@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: 'download | images | round2 | round3 | video | openings | stories | redo | lipsync | lipmeasure | t34key | t4endfix | t34video | t4extra'
+        description: 'download | images | round2 | round3 | video | openings | stories | redo | lipsync | lipmeasure | t34key | t4endfix | t34video | t4extra | faces(얼굴 시안)'
         required: true
         default: 'images'
       start:
@@ -47,7 +47,12 @@ jobs:
           python-version: '3.12'
       - run: pip install -q modal==1.6.4
       - name: 실행
-        run: modal run tools/kid-lab/kidlab.py --stage "$STAGE" --start "${START:-opening_0.png}" --clips "${CLIPS:-4}" --picks "${PICKS}"
+        run: |
+          if [ "$STAGE" = "faces" ]; then
+            python3 tools/kid-lab/budget_check.py --videos 0 --reserve 1 && modal run tools/kid-lab/cast_faces.py
+            exit $?
+          fi
+          modal run tools/kid-lab/kidlab.py --stage "$STAGE" --start "${START:-opening_0.png}" --clips "${CLIPS:-4}" --picks "${PICKS}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
