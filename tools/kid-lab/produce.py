@@ -56,10 +56,15 @@ DEFAULT_SETTING = "hanok courtyard, winter daylight"
 KF_ROUNDS = 3  # 첫 그림 후보를 2장씩 최대 몇 번 만들지
 MAX_RETRY_ROUNDS = 2  # 테이크 상한 = takes × (1 + 이 값). 테이크는 하나씩 만들어 합격하면 바로 멈춘다 (기본 1판 + 불합격 때 2판까지)
 
-GIRL_LOCK = ("a 3-year-old Korean toddler girl with a short black bob and straight bangs, wearing a close-fitting cream "
+# 얼굴: 사용자가 고른 시안 D "촌스럽고 개구진" (2026-12-26, cast_faces.py). cast/*_front.png와 같은 얼굴이어야 한다
+GIRL_LOCK = ("a 3-year-old Korean toddler girl with an ordinary country-child face: wide, round and sun-tanned, puffy "
+             "cheeks with only a faint natural pink, small single-eyelid eyes, a snub button nose with a few light freckles, "
+             "a short black bob with blunt crooked home-cut bangs, wearing a close-fitting cream "
              "ribbed knit bonnet that hugs her head, with ear flaps and a small rounded top and no pompom, its cream ties "
              "tied in a neat bow under her chin, a red quilted padded vest with snap buttons over a cream fleece top")
-BOY_LOCK = ("a 5-year-old Korean boy with a short bowl cut, wearing a navy ribbed knit beanie with one navy pompom on top "
+BOY_LOCK = ("a 5-year-old Korean boy with an ordinary country-child face: wide, round and sun-tanned, puffy cheeks with only "
+            "a faint natural pink, small single-eyelid half-moon eyes, thick eyebrows, a snub button nose with a few light "
+            "freckles, ears sticking out a little, a short black crooked home-cut bowl cut, wearing a navy ribbed knit beanie with one navy pompom on top "
             "and an olive-green quilted hooded puffer jacket with snap buttons")
 WHO = (f"The two children from the reference images: the girl ({GIRL_LOCK}) on the left and the boy ({BOY_LOCK}) "
        "on the right.")
@@ -999,7 +1004,8 @@ def fetch(run_id: str, names: list[str]) -> dict[str, bytes]:
 
 @app.local_entrypoint()
 def main(story: str = "spinach", run_id: str = "", takes: int = 1, lipsync_on: bool = True,
-         redo_from: str = "", redo_beats: str = "", redo_lines: str = "", compose_only: bool = False):
+         redo_from: str = "", redo_beats: str = "", redo_lines: str = "", compose_only: bool = False,
+         keyframes_only: bool = False):
     """story는 쉼표로 여러 편 (예: spinach,jeon,egg) — 영상 모델을 한 번만 올려 묶어 만든다.
     redo_from + redo_beats: 이전 실행에서 고른 장면만 다시 (예: --redo-from spinach-49181374429 --redo-beats 1,2,3).
     redo_lines: 장면 영상은 두고 그 대사의 목소리·입 맞추기만 다시 (예: --redo-lines 1,6).
@@ -1019,9 +1025,17 @@ def main(story: str = "spinach", run_id: str = "", takes: int = 1, lipsync_on: b
     if compose_only and not run_id:
         raise SystemExit("--compose-only는 끝난 실행의 --run-id가 필요")
     if not compose_only:
-        vs = [voices.spawn(runs[sid], sid) for sid in stories]  # 목소리는 그림·영상과 따로 (동시에)
+        vs = [] if keyframes_only else [voices.spawn(runs[sid], sid) for sid in stories]  # 목소리는 그림·영상과 따로 (동시에)
         for sid, r in zip(stories, list(keyframes.map([runs[s] for s in stories], stories))):
             print("keyframes", sid, r)
+        if keyframes_only:  # 첫 그림만 미리 보기. 같은 run_id로 다시 돌리면 이 그림을 그대로 쓴다
+            for v in vs:
+                v.get()
+            for sid in stories:
+                n = len(json.loads((HERE / "stories" / f"{sid}.json").read_text())["beats"])
+                for name, b in fetch.remote(runs[sid], [f"kf{i}.png" for i in range(n)]).items():
+                    (out / f"{sid}_{name}").write_bytes(b)
+            return
         print("videos", videos.remote([[runs[sid], sid] for sid in stories], takes))
         for v in vs:
             print("voices", v.get())

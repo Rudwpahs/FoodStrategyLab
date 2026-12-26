@@ -42,6 +42,10 @@ on:
         description: '끝난 실행(run_id)을 GPU 없이 합성만 다시 (true/false). 몇 센트라 예산 확인을 크게 잡지 않음'
         required: false
         default: 'false'
+      keyframes_only:
+        description: '첫 그림만 미리 만들어 보기 (true/false). 같은 run_id로 다시 돌리면 그 그림으로 이어서 만든다'
+        required: false
+        default: 'false'
       reserve:
         description: '스튜디오용으로 남겨 둘 무료 크레딧 (달러)'
         required: false
@@ -67,6 +71,7 @@ jobs:
       REDO_BEATS: ${{ github.event.inputs.redo_beats }}
       REDO_LINES: ${{ github.event.inputs.redo_lines }}
       COMPOSE_ONLY: ${{ github.event.inputs.compose_only }}
+      KEYFRAMES_ONLY: ${{ github.event.inputs.keyframes_only }}
       KIDLAB_OUT: kidlab-out
     steps:
       - uses: actions/checkout@v4
@@ -80,6 +85,8 @@ jobs:
         run: |
           if [ "$COMPOSE_ONLY" = "true" ]; then
             python3 tools/kid-lab/budget_check.py --videos 0 --reserve 0.5
+          elif [ "$KEYFRAMES_ONLY" = "true" ]; then
+            python3 tools/kid-lab/budget_check.py --videos 0 --reserve 1.2  # 그림만 (L40S 몇 분)
           elif [ -n "$REDO_FROM" ] && [ -z "$REDO_BEATS" ]; then
             # 대사만 다시(목소리·입 맞추기, L4 몇 분): 영상 생성이 없어 1달러만 확인
             python3 tools/kid-lab/budget_check.py --videos 0 --reserve 1
@@ -95,6 +102,7 @@ jobs:
           FLAG="--lipsync-on"
           [ "${LIPSYNC}" = "false" ] && FLAG="--no-lipsync-on"
           [ "$COMPOSE_ONLY" = "true" ] && FLAG="$FLAG --compose-only"
+          [ "$KEYFRAMES_ONLY" = "true" ] && FLAG="$FLAG --keyframes-only"
           modal run tools/kid-lab/produce.py --story "$STORY" --run-id "$RID" --takes "${TAKES:-1}" $FLAG "${REDO[@]}"
       - name: 사용량 (제작 뒤)
         if: always()
