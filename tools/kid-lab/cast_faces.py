@@ -28,23 +28,13 @@ CLOTHES = {
             "quilted hooded puffer jacket"),
 }
 FACES = {
-    "A": {  # 볼 빨간 시골 아이
-        "girl": "very round chubby sun-tanned country face, wind-chapped rosy red cheeks, small narrow smiling eyes, a flat "
-                "little button nose, short uneven home-cut black bangs, a cheeky closed-mouth grin",
-        "boy": "very round chubby sun-tanned country face, wind-chapped rosy red cheeks, small narrow smiling eyes, a flat "
-               "broad button nose, short uneven home-cut black fringe, a cheeky lopsided grin",
-    },
-    "B": {  # 장난꾸러기
-        "girl": "plump tanned face with light freckles across a snub nose, bright mischievous half-moon eyes, one eyebrow "
-                "raised, short messy black bangs, dimples, a naughty grin with a small gap between her baby teeth",
-        "boy": "plump tanned face with light freckles across a snub nose, bright mischievous half-moon eyes, one eyebrow "
-               "raised, ears sticking out a little, dimples, a naughty wide grin with a small gap between his front teeth",
-    },
-    "C": {  # 옛날 사진 속 아이
-        "girl": "old-fashioned 1980s Korean farm village child face, wide flat round face, thick straight eyebrows, single-"
-                "eyelid eyes, puffy cheeks, short blunt crooked bowl-cut bangs, stubborn pouty little smirk",
-        "boy": "old-fashioned 1980s Korean farm village child face, wide square round face, thick dark eyebrows, single-"
-               "eyelid eyes, puffy cheeks, short blunt crooked bowl-cut fringe, stubborn playful smirk",
+    # 1차(2026-12-26): A 볼 빨간 아이(볼이 발진처럼 나와 탈락), B 장난꾸러기, C 옛날 사진 속 아이. D는 B와 C를 섞고 볼은 살짝만
+    "D": {
+        "girl": "wide flat round sun-tanned country face, puffy cheeks with only a faint natural pink, small single-eyelid eyes, a "
+                "snub button nose with a few light freckles, short blunt crooked home-cut bangs, a stubborn, naughty little smirk",
+        "boy": "wide round sun-tanned country face, puffy cheeks with only a faint natural pink, small single-eyelid half-moon "
+               "eyes, thick eyebrows with one raised, a snub button nose with a few light freckles, ears sticking out a little, "
+               "short blunt crooked home-cut fringe, a naughty lopsided grin",
     },
 }
 REAL = ("Realistic candid photo of an ordinary, plain-looking country child, not a child model, true-to-life colors, natural "
@@ -75,13 +65,12 @@ def faces() -> dict[str, bytes]:
     for v, spec in FACES.items():
         pick = {}
         for kid in CLOTHES:
-            for s in (1, 2):  # 글로만: 얼굴이 가장 많이 바뀐다
-                im = gen(f"{v}_{kid}_t{s}.png", f"Character reference photo, standing, facing the camera, head to knees. A {CLOTHES[kid]}, "
-                         f"with a {spec[kid]}. Plain light grey background. {REAL}", None, 40 + s, 768, 1024)
+            for s in (1, 2, 3):  # 지금 기준 그림에서 얼굴만 바꾸기 (글로만 만들면 얼굴이 평범해진다)
+                im = gen(f"{v}_{kid}_e{s}.png", "Keep the hat, clothes, pose and the plain light grey studio background of the reference "
+                         f"photo exactly. Replace the face with a clearly different child's face: {spec[kid]}. {REAL}",
+                         [old[kid]], 40 + s, 768, 1024)
                 pick.setdefault(kid, im)
-            gen(f"{v}_{kid}_e1.png", f"Keep the hat, clothes, pose and background of the reference photo. Replace the face with a "  # 지금 그림 고치기
-                f"clearly different child's face: {spec[kid]}. {REAL}", [old[kid]], 41, 768, 1024)
-        for s in (1, 2):
+        for s in (1, 2, 3):
             gen(f"{v}_pair{s}.png", f"The two children from the reference images: the girl ({CLOTHES['girl']}, with a {spec['girl']}) on "
                 f"the left and the boy ({CLOTHES['boy']}, with a {spec['boy']}) on the right. They sit side by side at a low "
                 "wooden table in a cozy traditional Korean hanok kitchen, warm window daylight, one thin reddish-orange Korean "
