@@ -80,7 +80,7 @@
       "sfx": "pop"
     },
     {
-      "sec": 3,
+      "sec": 5,
       "start": "keyframe",
       "no_kids": true,
       "scene": "Close-up from above of two small white plates side by side on a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight: the plate on the right holds only one single candied walnut half; the plate on the left holds a tall heap of glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves and two lobes, each piece clearly a walnut half, not peanuts, not cashews, not beans). A toddler's small hand in a cream sleeve places one more walnut on top of the tall heap. Only the small hand and forearm are visible.",
@@ -90,7 +90,7 @@
       "lipsync": false,
       "sticker": "똑같이?",
       "sfx": "pop",
-      "sfx_at": 2.4
+      "sfx_at": 4.2
     },
     {
       "sec": 3,
@@ -141,6 +141,6 @@
     }
   ],
   "hush": [
-    [8.9, 10.0]
+    [10.9, 12.0]
   ]
 }
