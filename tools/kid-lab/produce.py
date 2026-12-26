@@ -120,6 +120,10 @@ compose_image = (
 )
 
 
+check_image = modal.Image.debian_slim(python_version="3.12").pip_install("imageio[ffmpeg]", "pillow", "numpy", "anthropic") \
+    .add_local_dir(HERE / "stories", "/stories")
+
+
 # ───────────────────────── 공통 ─────────────────────────
 def _story(sid: str) -> dict:
     return json.loads(Path(f"/stories/{sid}.json").read_text())
@@ -328,7 +332,10 @@ def _video_story(pipe, run_id: str, sid: str, takes: int, load_share: float) -> 
         end = Image.open(rd / f"end{i}.png").convert("RGB").resize((VW, VH)) if (rd / f"end{i}.png").exists() else None
         frames = b["sec"] * FPS_SRC + 1
         cast = "No children in the shot" if b.get("no_kids") else f"{GIRL_LOCK}; {BOY_LOCK}"
-        prompt = f"{cast}. {b['motion']} Photorealistic, {st.get('setting', DEFAULT_SETTING)}."
+        # 입 맞추기는 아래 얼굴을 다시 그리므로 음식·손이 입을 가리면 깨진다 (2026-12-26 호두정과 "와사삭")
+        clear = (f" The {b['speaker']}'s mouth stays fully visible the whole time, facing the camera; no food, hand or "
+                 "object ever covers it.") if b.get("lipsync") else ""
+        prompt = f"{cast}. {b['motion']}{clear} Photorealistic, {st.get('setting', DEFAULT_SETTING)}."
         results = []
         while True:  # 한 테이크씩 만들고 바로 심사: 합격이면 멈춤 (두 번째 테이크는 필요할 때만)
             for k in [len(results)]:
@@ -345,7 +352,7 @@ def _video_story(pipe, run_id: str, sid: str, takes: int, load_share: float) -> 
                 outputs.commit()
             n = len(results[0][1])
             sample = [0, n // 3, 2 * n // 3, n - 1]
-            v = judge.pick(f"beat{i}", b["motion"] + (" Skip the reference-sheet checks." if b.get("no_kids") else ""), [[_to_img(fr[j]) for j in sample] for _, fr in results])
+            v = judge.pick(f"beat{i}", b["motion"] + clear + (" Skip the reference-sheet checks." if b.get("no_kids") else ""), [[_to_img(fr[j]) for j in sample] for _, fr in results])
             if v["ok"] or len(results) >= max_takes or not judge.client:
                 break
         extra_takes += len(results) - 1
@@ -602,6 +609,64 @@ def lipsync(run_id: str, sid: str) -> dict:
 
 
 # ───────────────────────── 5) 합성 + 6) 품질 검사 ─────────────────────────
+@app.function(image=check_image, volumes={OUT: outputs}, secrets=[claude_secret], timeout=600)
+def mouth_check(run_id: str) -> dict:
+    """입을 맞춘 장면의 입 주변이 깨졌는지 눈으로 본다. SyncNet 점수는 소리와 맞는지만 보고 그림이 깨진 것은 모른다.
+    깨졌으면 그 장면은 입 맞추기 전 원본을 쓴다. 심사가 안 되면 그대로 두고 기록만 한다."""
+    import base64
+    import io
+
+    import anthropic
+    import imageio.v3 as iio
+    from PIL import Image
+
+    rd = _rd(run_id)
+    f = rd / "lipsync.json"
+    if not f.exists():
+        return {"skipped": True}
+    report, usd, out = json.loads(f.read_text()), 0.0, {}
+    for i, r in report.items():
+        lip = rd / f"beat{i}_lip.mp4"
+        if not r.get("used") or "mouth" in r or not lip.exists():
+            continue
+        try:
+            x, y, w, h = r["crop"]
+            new, old = iio.imread(lip), iio.imread(rd / f"beat{i}.mp4")
+            content = []
+            for k in range(12):
+                a = new[min(len(new) - 1, round(k * (len(new) - 1) / 11))][y:y + h, x:x + w]
+                b = old[min(len(old) - 1, round(k * (len(new) - 1) / 11 * FPS_SRC / 25))][y:y + h, x:x + w]
+                pair = Image.new("RGB", (w * 2, h))
+                pair.paste(Image.fromarray(b), (0, 0))
+                pair.paste(Image.fromarray(a), (w, 0))
+                buf = io.BytesIO()
+                pair.save(buf, "JPEG", quality=88)
+                content += [{"type": "text", "text": f"Frame {k}:"},
+                            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                         "data": base64.b64encode(buf.getvalue()).decode()}}]
+            content.append({"type": "text", "text": (
+                "AI-generated video of a fictional child talking. In each frame the left half is before and the right half is "
+                "after a lip-sync tool redrew the lower face. Look only at the mouth area in the right halves. Broken means a "
+                "viewer would notice: a mouth or dark hole drawn on top of food or a hand, food or fingers fused with lips or "
+                "teeth, smeared, doubled or melted lips, or a visible patch edge. An open mouth, teeth, slight softness or a "
+                "different mouth shape than on the left is normal. Reply with JSON only: "
+                '{"broken": <true|false>, "frames": [<broken frame numbers>], "why": "<short note>"}')})
+            m = anthropic.Anthropic().messages.create(model=JUDGE_MODEL, max_tokens=2000,
+                                                      messages=[{"role": "user", "content": content}])
+            usd += (m.usage.input_tokens * PRICES[JUDGE_MODEL][0] + m.usage.output_tokens * PRICES[JUDGE_MODEL][1]) / 1e6
+            text = "".join(c.text for c in m.content if getattr(c, "type", "") == "text")
+            r["mouth"] = json.loads(text[text.find("{"): text.rfind("}") + 1])
+            if r["mouth"].get("broken") is True:
+                r["used"] = False
+            out[i] = r["mouth"]
+        except Exception as e:  # noqa: BLE001 — 확인이 안 돼도 제작은 계속 (다음 합성 때 다시 본다)
+            out[i] = {"error": str(e)[:200]}
+        print("mouth", i, json.dumps(out[i], ensure_ascii=False))
+    f.write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    outputs.commit()
+    return {"checked": out, "usd": round(usd, 4)}
+
+
 @app.function(image=compose_image, cpu=4, memory=8192, volumes={MODELS: models, OUT: outputs}, timeout=1800)
 def compose(run_id: str, sid: str, variant: str = "talk") -> dict:
     """variant 'talk': 아이들 대사(목소리·자막·립싱크). 'silent': 대사 없이 음악 + 장면마다 의성어 스티커·효과음.
@@ -964,6 +1029,8 @@ def main(story: str = "spinach", run_id: str = "", takes: int = 1, lipsync_on: b
         run = runs[sid]
         if lipsync_on and not compose_only:
             print("lipsync", lipsync.remote(run, sid))
+        if lipsync_on:
+            print("mouth", json.dumps(mouth_check.remote(run), ensure_ascii=False))
         spec = json.loads((HERE / "stories" / f"{sid}.json").read_text())
         variants = ["talk", "silent"] if spec.get("ab") else ["talk"]  # ab: 같은 장면으로 말 있음/없음 두 판
         names = []

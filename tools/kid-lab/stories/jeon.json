@@ -42,12 +42,12 @@
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; an empty round metal cooling rack lies on the table in front of them; each child holds small kid chopsticks upright and leans forward, staring at the empty rack with sparkling, excited eyes. No stove, no fire.",
-      "motion": "The boy leans toward the empty rack first and the girl follows a split second later; both bounce a little in their seats and tap their chopsticks together once, eyes fixed on the rack, mouths closed in eager smiles. Warm window light falls on the empty rack. Slow gentle push-in.",
-      "speaker": "girl",
-      "line": "전 언제 와?",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; one thin reddish-orange Korean kimchi pancake (kimchijeon) with chopped red kimchi pieces and green scallion bits visible all through it, crispy dark-golden lacy edges, not yellow, no egg lies flat on a round metal cooling rack in front of them; the boy leans over the table with both arms spread wide around the rack like a guard, looking very serious; the girl beside him stares at the pancake with big longing eyes, chin resting on her hands. Both faces are completely clean, mouths empty and clearly visible, nothing in front of their mouths. The red pancake is the brightest spot.",
+      "motion": "The boy spreads his arms wider around the rack and gives a stern little nod toward the camera while talking; a split second later the girl slowly tilts closer to the pancake, eyes fixed on it. Slow gentle push-in.",
+      "speaker": "boy",
+      "line": "겹치면 눅눅해! 내가 지킨다!",
       "lipsync": true,
-      "sticker": "두근두근",
+      "sticker": "전 지킴이",
       "sfx": "pop"
     },
     {
@@ -55,9 +55,9 @@
       "start": "keyframe",
       "no_kids": true,
       "scene": "Close-up of a wide black frying pan on a portable electric induction cooktop on a wooden counter in a cozy traditional Korean hanok kitchen, warm window daylight, no gas flame: plenty of shimmering hot oil in the pan; an adult's hand in a cream sleeve holds a large spoon and spreads orange-red kimchi batter full of chopped red kimchi pieces into one thin wide circle; the edges already sizzle with small bubbles. Only the adult's hand and forearm are visible. Warm light glints on the bubbling oil and the red batter, the brightest spot in the frame.",
-      "motion": "The adult's hand presses the reddish kimchi batter outward into a thin wide circle with the back of the spoon while the oil sizzles and bubbles at the edges; the hand lifts away out of frame, and the oil keeps bubbling and a thin wisp of steam keeps rising after it. Slow steady push-in toward the pan.",
-      "speaker": "boy",
-      "line": "얇게 펴서 부친대!",
+      "motion": "The adult's hand presses the reddish kimchi batter outward into a thin wide circle with the back of the spoon while the oil sizzles and bubbles at the edges; the hand lifts away out of frame, and the oil keeps bubbling and a thin wisp of steam keeps rising after it. Slow steady push-in.",
+      "speaker": "girl",
+      "line": "오빠, 저기 봐! 또 부친다!",
       "lipsync": false,
       "sticker": "지글지글",
       "sfx": "whoosh"
@@ -65,34 +65,21 @@
     {
       "sec": 3,
       "start": "keyframe",
-      "no_kids": true,
-      "scene": "Close-up at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight: an adult's hands in a cream sleeve gently lay one thin reddish-orange Korean kimchi pancake (kimchijeon) with chopped red kimchi pieces and green scallion bits visible all through it, crispy dark-golden lacy edges, not yellow, no egg, flat onto a round metal cooling rack on the table. Only the adult's hands and forearms are visible.",
-      "motion": "The adult's hands lower the thin reddish kimchi pancake onto the cooling rack; it lands flat and its lacy crispy edges settle a moment later while a little steam drifts up, then the hands pull away out of frame. Steady close-up, static camera.",
-      "speaker": "girl",
-      "line": "와, 한 장 왔다!",
-      "lipsync": false,
-      "sticker": "한 장 도착!",
-      "sfx": "ding",
-      "sfx_at": 2.4
-    },
-    {
-      "sec": 3,
-      "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the round metal cooling rack in front of them is empty except for a few tiny crispy golden-brown pancake crumbs; both children cover their mouths with both hands, eyes wide and sparkling, cheeks full, looking at each other.",
-      "motion": "Both children keep both hands pressed over their mouths and chew; the boy glances at the girl first and she glances back a split second later with wide eyes, then both slowly turn to look at the camera, hands still over their mouths. Static camera.",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the round metal cooling rack in front of them is completely empty except for a few tiny crispy golden-brown crumbs; the boy stares down at the empty rack in huge shock, both palms on the table, eyebrows up; the girl beside him sits very straight with both hands hidden behind her back, lips pressed together, looking up at the ceiling. The boy's face is turned to the camera and his mouth is clearly visible, nothing in front of it.",
+      "motion": "The boy looks up from the empty rack toward the camera with huge shocked eyes and talks; the girl keeps her hands behind her back and slowly looks away to the other side, pretending not to know. Static camera.",
       "speaker": "boy",
-      "line": "우린 아무것도 안 먹었어.",
-      "lipsync": false,
-      "sticker": "오물오물…",
+      "line": "어? 전 어디 갔어?",
+      "lipsync": true,
+      "sticker": "텅!",
       "sfx": "boing"
     },
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the round metal cooling rack in front of them is empty again except for tiny crispy golden-brown pancake crumbs; the girl has two or three tiny crispy golden-brown pancake crumbs at the corner of her mouth and the boy has a few on his chin; their faces are otherwise clean: no red marks, no sauce, no smears, nothing red on their skin; both look straight at the camera with wide innocent eyes.",
-      "motion": "The girl shakes her head side to side quickly with a serious innocent face, a tiny crumb still at the corner of her mouth, while the boy nods along beside her a split second later. Static camera.",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the round metal cooling rack in front of them is empty; the girl looks straight at the camera with a very serious innocent face, both hands hidden behind her back, big crispy golden-brown pancake crumbs scattered all over the front of her red vest; the boy beside her has turned his head and stares at the crumbs on her vest with narrowed eyes. The girl's face is completely clean, mouth empty and clearly visible, nothing in front of it.",
+      "motion": "The girl shakes her head with a dead-serious innocent face and talks to the camera; the boy slowly leans in and looks from the crumbs on her vest up to her face. Static camera.",
       "speaker": "girl",
-      "line": "정말 안 먹었어!",
+      "line": "오빠가 먹었잖아!",
       "lipsync": true,
       "sticker": "시치미 뚝",
       "sfx": "pop"
@@ -100,24 +87,33 @@
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight, laughing; together they hold up one thin reddish-orange Korean kimchi pancake (kimchijeon) with chopped red kimchi pieces and green scallion bits visible all through it, crispy dark-golden lacy edges, not yellow, no egg, between them toward the camera; crumbs on the table and on their clothes.",
-      "motion": "Both children burst into happy giggles and lift the reddish kimchi pancake a little higher together, then each takes a small crunchy bite from its crispy edge. Gentle slow push-in that ends close on the crispy red pancake and their happy faces.",
-      "speaker": "boy",
-      "line": "한 장씩 펴 놔야 바삭하대!",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the boy sulks with his arms crossed, lower lip pushed out, body turned a little away; the girl holds out one half of a thin reddish-orange Korean kimchi pancake (kimchijeon) with chopped red kimchi pieces and green scallion bits visible all through it, crispy dark-golden lacy edges, not yellow, no egg toward him with both hands at chest height, looking at him with a sorry, sweet smile. The girl's face is turned toward the camera and completely clean, mouth empty and clearly visible, nothing in front of it.",
+      "motion": "The girl brings the half pancake out in front of her at chest height and offers it to her brother with a shy sweet smile while talking; a split second later the boy uncrosses his arms and looks at it in surprise. Static camera.",
+      "speaker": "girl",
+      "line": "사실 오빠 거 남겨 놨어.",
       "lipsync": true,
-      "sticker": "바삭바삭 냠!",
-      "sfx": "pop",
-      "sfx_at": 2.5
+      "sticker": "반쪽!",
+      "sfx": "ding",
+      "sfx_at": 2.4
+    },
+    {
+      "sec": 3,
+      "start": "keyframe",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the boy, smiling proudly at the camera with his eyes closed, holds one half of a thin reddish-orange Korean kimchi pancake (kimchijeon) with chopped red kimchi pieces and green scallion bits visible all through it, crispy dark-golden lacy edges, not yellow, no egg low at chest height between them; the girl leans in from the side with a mischievous grin, her open mouth just reaching the crispy edge of his pancake. The boy's face is turned to the camera, completely clean, his mouth clearly visible, nothing in front of it.",
+      "motion": "The girl sneaks a small crunchy bite from the edge of her brother's pancake; the boy opens his eyes, notices, and bursts out laughing while talking, then leans his head against hers. Gentle slow push-in that ends close on the crispy red pancake and their happy faces.",
+      "speaker": "boy",
+      "line": "야, 그건 내 거잖아!",
+      "lipsync": false,
+      "sticker": "또 한 입!",
+      "sfx": "boing",
+      "sfx_at": 2.4
     }
   ],
   "setting": "cozy traditional Korean hanok kitchen, warm window daylight, quick lively motion",
   "card_sec": 6,
-  "title": "전 지킴이 남매",
-  "card_photo": 2,
+  "title": "전 지킴이 오빠",
+  "card_photo": 1,
   "hush": [
-    [
-      16.9,
-      18.0
-    ]
+    [5.9, 7.0]
   ]
 }

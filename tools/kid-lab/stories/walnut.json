@@ -54,76 +54,93 @@
   },
   "setting": "cozy traditional Korean hanok kitchen, warm window daylight, quick lively motion",
   "card_sec": 6,
-  "title": "호두 소리 탐정",
+  "title": "똑같이 나누기",
   "beats": [
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; a perforated metal tray lined with paper towel full of glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves and two lobes, each piece clearly a walnut half, not peanuts, not cashews, not beans) sits on the table in front of them; both children stare at it with sparkling eyes, hands clasped under their chins.",
-      "motion": "Both children wiggle with excitement and lean toward the tray of shiny candied walnuts, eyes sparkling. Quick lively motion, static camera.",
+      "no_kids": true,
+      "scene": "Close-up of a deep pot of oil on a portable electric induction cooktop on a wooden table in a cozy traditional Korean hanok kitchen, warm window daylight, no gas flame: an adult's hand in a cream sleeve lifts glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves and two lobes, each piece clearly a walnut half, not peanuts, not cashews, not beans) out of the oil with a wire mesh skimmer. Only the adult's hand and forearm are visible. Warm light glints on the shiny walnuts, the brightest spot in the frame.",
+      "motion": "The adult's hand lifts the wire skimmer full of golden wrinkled walnut halves, the oil drips off, then the hand moves it slowly out of frame while small bubbles keep rising in the oil. Steady close-up, static camera.",
+      "speaker": "boy",
+      "line": "바삭하게 튀겼다!",
+      "lipsync": false,
+      "sticker": "지글지글",
+      "sfx": "whoosh"
+    },
+    {
+      "sec": 3,
+      "start": "keyframe",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; a metal tray full of glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves and two lobes, each piece clearly a walnut half, not peanuts, not cashews, not beans) sits in the middle, with one small empty white plate in front of each child; the girl sits up very straight with one hand raised proudly like a volunteer; the boy looks at her with a trusting smile. Both faces are completely clean, mouths empty and clearly visible, nothing in front of their mouths. ",
+      "motion": "The girl raises her hand higher and talks with a proud, bossy face; a split second later the boy nods happily and claps once. Slow gentle push-in.",
       "speaker": "girl",
-      "line": "반짝반짝 호두다!",
+      "line": "내가 똑같이 나눌게!",
       "lipsync": true,
-      "sticker": "반짝반짝",
-      "sfx": "ding"
+      "sticker": "나눔 대장",
+      "sfx": "pop"
     },
     {
       "sec": 3,
       "start": "keyframe",
       "no_kids": true,
-      "scene": "Close-up at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight: an adult's hand in a cream sleeve lifts glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves and two lobes, each piece clearly a walnut half, not peanuts, not cashews, not beans) out of a deep pot of oil on a portable induction cooktop with a wire mesh skimmer. Only the adult's hand and forearm are visible.",
-      "motion": "The adult's hand lifts the wire skimmer full of golden walnuts and lets the oil drip off, then moves it out of frame. Steady close-up, static camera.",
-      "speaker": "boy",
-      "line": "바삭하게 튀겨야 한대!",
-      "lipsync": false,
-      "sticker": "지글지글",
-      "sfx": "whoosh",
-      "skip_start": 0.6,
-      "crop": [0.167, 0, 0.7]
-    },
-    {
-      "sec": 3,
-      "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the girl holds one glossy candied walnut right in front of her mouth with her eyes closed, about to bite; the boy leans in very close beside her with one hand cupped behind his ear, listening intently.",
-      "motion": "The boy leans even closer with his hand cupped behind his ear and puts a finger to his lips, while the girl slowly brings the walnut to her mouth. Static camera.",
-      "speaker": "boy",
-      "line": "쉿, 들어 보자.",
-      "lipsync": true,
-      "sticker": "쉿…",
-      "sfx": "pop"
-    },
-    {
-      "sec": 3,
-      "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the girl is biting into a candied walnut with a crunch; the boy beside her has jumped back in his seat in big surprise, eyes and mouth wide open, both hands up.",
-      "motion": "The girl bites the walnut with a big crunch and the boy jolts backward in his seat with both hands up and a huge surprised face, then bursts out laughing. Static camera.",
+      "scene": "Close-up from above of two small white plates side by side on a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight: the plate on the right holds only one single candied walnut half; the plate on the left holds a tall heap of glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves and two lobes, each piece clearly a walnut half, not peanuts, not cashews, not beans). A toddler's small hand in a cream sleeve places one more walnut on top of the tall heap. Only the small hand and forearm are visible.",
+      "motion": "The small hand sets one more walnut half on top of the already tall heap on the left plate, pats the heap once, then pulls away out of frame; the right plate keeps its single walnut. Static camera.",
       "speaker": "girl",
-      "line": "와사삭!",
+      "line": "오빠 하나, 나 하나, 나 또 하나!",
+      "lipsync": false,
+      "sticker": "똑같이?",
+      "sfx": "pop",
+      "sfx_at": 2.4
+    },
+    {
+      "sec": 3,
+      "start": "keyframe",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; in front of the boy is a small white plate with only one single candied walnut half; in front of the girl is a small white plate with a tall heap of glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves and two lobes, each piece clearly a walnut half, not peanuts, not cashews, not beans); the boy points at his nearly empty plate and looks at the camera in shocked disbelief; the girl sits calmly with her hands folded. Both faces are completely clean, mouths empty and clearly visible, nothing in front of their mouths. ",
+      "motion": "The boy looks from his single walnut to the tall heap and then to the camera with his eyebrows up, talking in disbelief; the girl blinks calmly and does not move. Static camera.",
+      "speaker": "boy",
+      "line": "왜 나만 하나야?",
       "lipsync": true,
-      "sticker": "와사삭!!",
+      "sticker": "한 개…",
       "sfx": "boing"
     },
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the boy holds one candied walnut next to his temple and squints with a very serious thinking face; the girl copies him exactly with her own walnut, trying hard to look serious.",
-      "motion": "The boy taps the walnut gently against his temple with a very serious thinking face, and the girl copies him, then they both crack up giggling. Static camera.",
-      "speaker": "boy",
-      "line": "고소하고 바삭한 맛이야.",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; in front of the girl is a small white plate with a tall heap of glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves and two lobes, each piece clearly a walnut half, not peanuts, not cashews, not beans), in front of the boy a plate with one single walnut half; the girl looks at the camera with a very serious, wise teacher face and one finger raised beside her head; the boy stares at her with his eyebrows up. Both faces are completely clean, mouths empty and clearly visible, nothing in front of their mouths. ",
+      "motion": "The girl wags her raised finger beside her head and explains with a dead-serious wise face; the boy slowly turns to the camera with a blank, speechless look. Static camera.",
+      "speaker": "girl",
+      "line": "오빠는 크니까 하나면 돼!",
       "lipsync": true,
-      "sticker": "고소바삭",
-      "sfx": "pop"
+      "sticker": "꼬마 선생님",
+      "sfx": "ding",
+      "sfx_at": 2.5
     },
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; both children happily munch candied walnuts with their eyes closed and blissful smiles, each holding another walnut ready in their hand.",
-      "motion": "Both children chew happily with eyes closed and blissful smiles, then each holds up another walnut toward the camera. Gentle slow push-in.",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the boy sulks with his arms crossed and his lower lip pushed out, body turned a little away; the girl pushes her small white plate with a tall heap of glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves and two lobes, each piece clearly a walnut half, not peanuts, not cashews, not beans) across the table toward him with both hands, looking worried and sweet. Both faces are completely clean, mouths empty and clearly visible, nothing in front of their mouths. ",
+      "motion": "The girl slides her full plate across to her brother while talking with a worried sweet face; a split second later the boy peeks at the plate from the corner of his eye and starts to smile. Static camera.",
       "speaker": "girl",
-      "line": "하나 더 먹을래!",
+      "line": "삐졌어? 내 거 다 줄게.",
       "lipsync": true,
-      "sticker": "하나 더!",
-      "sfx": "ding"
+      "sticker": "슬쩍",
+      "sfx": "pop",
+      "sfx_at": 2.4
+    },
+    {
+      "sec": 3,
+      "start": "keyframe",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; a small white plate with a tall heap of glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves and two lobes, each piece clearly a walnut half, not peanuts, not cashews, not beans) stands in front of the boy, who hugs his little sister with one arm and smiles proudly at the camera; the girl leans against him and stretches one hand low across the table to take a walnut half from his plate, with a mischievous grin. Both faces are completely clean, mouths empty and clearly visible, nothing in front of their mouths. ",
+      "motion": "The boy squeezes his sister with one arm and talks proudly to the camera; meanwhile the girl quietly takes one walnut half from his plate with her low hand and grins at the camera. Gentle slow push-in.",
+      "speaker": "boy",
+      "line": "역시 내 동생이야!",
+      "lipsync": true,
+      "sticker": "한 개 회수!",
+      "sfx": "boing",
+      "sfx_at": 2.4
     }
+  ],
+  "hush": [
+    [8.9, 10.0]
   ]
 }

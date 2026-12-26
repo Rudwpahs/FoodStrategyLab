@@ -61,6 +61,17 @@ describe('아이 영상 이야기 파일', () => {
         }
       });
 
+      // 시금치는 이 규칙 전에 확정한 완성작이라 뺀다
+      it.skipIf(f === 'spinach.json')('입 맞추는 장면은 말하는 아이 입을 음식·손이 가리지 않는다 (가리면 입이 깨짐)', () => {
+        for (const b of st.beats as Beat[]) {
+          if (!b.lipsync) continue;
+          const shot = `${b.scene ?? ''} ${b.motion}`.replace(/nothing in front of (her|his|their) mouths?/gi, '');
+          expect(shot).not.toMatch(
+            /\b(bit(e|es|ing)|chew\w*|munch\w*|eats?|eating)\b|(to|near|over|front of) (her|his|their) mouths?/i,
+          );
+        }
+      });
+
       it('대사·화면 글자에 식품 효능 주장이 없다 (키·두뇌·면역 등)', () => {
         for (const b of st.beats as Beat[]) {
           expect(findEfficacyClaims(b.line ?? '')).toEqual([]);
