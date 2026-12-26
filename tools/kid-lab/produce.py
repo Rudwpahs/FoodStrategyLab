@@ -56,16 +56,14 @@ DEFAULT_SETTING = "hanok courtyard, winter daylight"
 KF_ROUNDS = 3  # 첫 그림 후보를 2장씩 최대 몇 번 만들지
 MAX_RETRY_ROUNDS = 2  # 테이크 상한 = takes × (1 + 이 값). 테이크는 하나씩 만들어 합격하면 바로 멈춘다 (기본 1판 + 불합격 때 2판까지)
 
-# 얼굴: 사용자가 고른 시안 D "촌스럽고 개구진" (2026-12-26, cast_faces.py). cast/*_front.png와 같은 얼굴이어야 한다
-GIRL_LOCK = ("a 3-year-old Korean toddler girl with an ordinary country-child face: wide, round and sun-tanned, puffy "
-             "cheeks with only a faint natural pink, small single-eyelid eyes, a snub button nose with a few light freckles, "
-             "a short black bob with blunt crooked home-cut bangs, wearing a close-fitting cream "
-             "ribbed knit bonnet that hugs her head, with ear flaps and a small rounded top and no pompom, its cream ties "
-             "tied in a neat bow under her chin, a red quilted padded vest with snap buttons over a cream fleece top")
-BOY_LOCK = ("a 5-year-old Korean boy with an ordinary country-child face: wide, round and sun-tanned, puffy cheeks with only "
-            "a faint natural pink, small single-eyelid half-moon eyes, thick eyebrows, a snub button nose with a few light "
-            "freckles, ears sticking out a little, a short black crooked home-cut bowl cut, wearing a navy ribbed knit beanie with one navy pompom on top "
-            "and an olive-green quilted hooded puffer jacket with snap buttons")
+# 얼굴: 사용자가 고른 시안 B "장난꾸러기" (2026-12-26, cast_faces.py). cast/*_front.png와 같은 얼굴·옷이어야 한다
+GIRL_LOCK = ("a 3-year-old Korean toddler girl with a plump, lightly tanned country-child face, light freckles across a snub "
+             "nose, bright mischievous half-moon eyes, dimples, short messy black bangs, wearing a close-fitting cream ribbed "
+             "knit bonnet that hugs her head, with ear flaps and a small rounded top and no pompom, its cream ties tied in a "
+             "neat bow under her chin, a red quilted padded vest worn open over a cream fleece top")
+BOY_LOCK = ("a 5-year-old Korean boy with a plump, lightly tanned country-child face, light freckles across a snub nose, "
+            "bright mischievous half-moon eyes, dimples, ears sticking out a little, wearing a navy ribbed knit beanie with "
+            "one navy pompom on top and an olive-green quilted hooded puffer jacket over a plain navy top")
 WHO = (f"The two children from the reference images: the girl ({GIRL_LOCK}) on the left and the boy ({BOY_LOCK}) "
        "on the right.")
 REALISM = "Realistic candid photo, true-to-life colors, natural soft daylight, unretouched, high detail."
