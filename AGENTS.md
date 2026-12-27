@@ -18,6 +18,7 @@
 | `apps/android` | 스튜디오를 여는 안드로이드 WebView 앱 |
 | `deploy/modal/` | 기본 배포: Modal 클라우드(`app.py` 웹+GPU 목소리, `voice_proxy.py`), `.github/workflows/modal-deploy.yml`, 안내 `docs/MODAL_SETUP.md` |
 | `deploy/oracle/install.sh` | 대안: 오라클(Ubuntu) 한 번에 설치 |
+| `docs/brand` | 브랜드 색·로고·보고서 받는 방식. 보고서나 정리 페이지를 만들 때 따른다 |
 | `tools/content-lab`, `tools/setup` | 파일럿 렌더·검증 도구, 서버 목소리 자동 준비 |
 
 ## 명령
