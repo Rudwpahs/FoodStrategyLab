@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="크림색 모자를 쓴 동생과 남색 방울 모자를 쓴 오빠">
+<!-- 작은 곳에 쓰는 그림 로고. 바탕과 옷을 화면 밖까지 그려 두어 안드로이드 아이콘처럼 여백을 두고 잘라도 비지 않는다 -->
+<rect x="-256" y="-256" width="1536" height="1536" fill="#8fd3b6"/>
+<g stroke="#4a3328" stroke-width="17" stroke-linejoin="round" stroke-linecap="round">
+<!-- 오빠 -->
+<path d="M480 1320V900Q560 770 712 770Q900 770 990 960V1320Z" fill="#8a9158"/>
+<circle cx="908" cy="610" r="36" fill="#ffd9ba"/>
+<path d="M712 390Q914 390 914 600Q914 800 712 800Q510 800 510 600Q510 390 712 390Z" fill="#ffd9ba"/>
+<path d="M516 560Q520 450 712 450Q904 450 908 560Q870 548 850 508Q826 552 780 516Q750 560 706 516Q670 558 632 512Q590 556 516 560Z" fill="#3b2a22" stroke-width="10"/>
+<path transform="translate(0 62)" d="M706 96q34 -30 58 6q46 -4 42 40q36 26 4 58q6 46 -40 44q-26 36 -60 8q-42 14 -52 -28q-44 -16 -20 -54q-18 -42 26 -52q8 -34 42 -22Z" fill="#6a86d1"/>
+<path d="M518 440Q516 278 712 278Q908 278 906 440Z" fill="#3d57a6"/>
+<rect x="490" y="398" width="444" height="104" rx="52" fill="#6a86d1"/>
+<g stroke="none" fill="#ff9f8c"><ellipse cx="634" cy="704" rx="34" ry="25"/><ellipse cx="850" cy="704" rx="34" ry="25"/></g>
+<g stroke="none"><circle cx="672" cy="640" r="26" fill="#3b2a22"/><circle cx="681" cy="630" r="9.5" fill="#fff"/><circle cx="664" cy="650" r="5" fill="#fff"/><circle cx="812" cy="640" r="26" fill="#3b2a22"/><circle cx="821" cy="630" r="9.5" fill="#fff"/><circle cx="804" cy="650" r="5" fill="#fff"/></g>
+<path transform="translate(17 8)" d="M680 676Q725 690 770 676Q768 738 725 738Q682 738 680 676Z" fill="#c4473a" stroke-width="13"/>
+<rect x="744" y="692" width="24" height="21" rx="6" fill="#fff" stroke="none"/>
+<!-- 동생 -->
+<path d="M40 1320V1010Q110 900 325 900Q540 900 620 1030V1320Z" fill="#e2563f"/>
+<path d="M325 398Q354 398 366 436Q592 462 592 700Q592 940 325 940Q58 940 58 700Q58 462 284 436Q296 398 325 398Z" fill="#fff6e8"/>
+<path d="M325 548Q524 548 524 726Q524 892 325 892Q126 892 126 726Q126 548 325 548Z" fill="#ffd9ba"/>
+<path d="M140 676Q160 548 325 548Q490 548 510 676Q462 668 440 622Q412 668 370 626Q340 676 296 628Q262 672 222 632Q196 670 140 676Z" fill="#3b2a22" stroke-width="10"/>
+<g stroke="none" fill="#ff9f8c"><ellipse cx="186" cy="794" rx="40" ry="28"/><ellipse cx="464" cy="794" rx="40" ry="28"/></g>
+<g stroke="none"><circle cx="232" cy="738" r="28" fill="#3b2a22"/><circle cx="241" cy="727" r="10" fill="#fff"/><circle cx="224" cy="749" r="5" fill="#fff"/></g>
+<path d="M388 746q30 -38 60 0" fill="none"/>
+<path d="M306 796V816Q306 842 328 842Q350 842 350 816V796Z" fill="#ff7f78" stroke-width="12"/>
+<path d="M282 782Q304 808 326 786Q348 808 372 780" fill="none" stroke-width="14"/>
+<path d="M325 946Q246 896 240 954Q244 1004 325 962Q406 1004 410 954Q404 896 325 946Z" fill="#fff6e8" stroke-width="14"/>
+</g></svg>

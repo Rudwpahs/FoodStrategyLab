@@ -13,4 +13,4 @@
 
 - 로고의 두 아이는 만들어 낸 가상 인물이다. 얼굴은 `tools/kid-lab/cast/*_front.png`와 같다. 얼굴 기준 그림을 바꾸면 로고도 다시 만든다.
 - 글꼴은 Pretendard.
-- 스튜디오 앱 아이콘은 아직 예전 플라스크 그림이다.
+- 작은 곳(앱 아이콘, 스튜디오 화면 위)은 그림 로고를 쓴다: 원본 `apps/studio/web/public/logo.svg`, 그림 파일 `docs/brand/icon.png`. 사진 로고는 프로필·보고서처럼 큰 곳에 쓴다.
