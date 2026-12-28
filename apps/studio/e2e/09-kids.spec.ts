@@ -46,7 +46,7 @@ test('K2 영상 만들기: 열쇠가 없으면 안내, 있으면 확인창을 �
   const card = page.getByRole('region', { name: '달걀 까기 대결' });
   await card.getByRole('button', { name: '영상 만들기' }).click();
   const sheet = page.getByRole('dialog');
-  await expect(sheet.getByText('KIDS_GITHUB_TOKEN')).toBeVisible();
+  await expect(sheet.getByText('KIDS_GITHUB_TOKEN').first()).toBeVisible();
   if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT.replace('.png', '-key.png') });
   await sheet.getByRole('button', { name: '닫기' }).click();
 

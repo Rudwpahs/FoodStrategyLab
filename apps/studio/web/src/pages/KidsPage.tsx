@@ -152,7 +152,7 @@ const MakeSheet: React.FC<{ story: KidStory; configured: boolean | null; onClose
             <li>Repository access에서 <b>Only select repositories</b>를 누르고 <b>FoodStrategyLab</b>을 골라요.</li>
             <li>맨 아래 <b>Generate token</b>을 누르고 나온 열쇠를 복사해요.</li>
             <li>
-              <a href="https://modal.com/secrets" target="_blank" rel="noreferrer">Modal의 Secrets</a>에서 <b>matlab-settings</b>를 고쳐요. 이름은 <b>KIDS_GITHUB_TOKEN</b>, 값은 복사한 열쇠예요.
+              <a href="https://modal.com/secrets" target="_blank" rel="noreferrer">Modal의 Secrets</a>에서 <b>KIDS_GITHUB_TOKEN</b> 묶음을 고쳐요. 안의 이름도 <b>KIDS_GITHUB_TOKEN</b>, 값은 복사한 열쇠예요.
             </li>
             <li>스튜디오를 20분쯤 닫아 두었다가 다시 열면 적용돼요.</li>
           </ol>

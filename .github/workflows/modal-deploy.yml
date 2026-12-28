@@ -138,6 +138,15 @@ jobs:
             echo "::error::설정 묶음 matlab-settings를 확인하지 못했어요. Modal 토큰을 확인해 주세요."
             exit 1
           fi
+          # 아기 영상 만들기 버튼 열쇠 묶음도 같은 방식으로 (있으면 그대로)
+          if out=$(modal secret create KIDS_GITHUB_TOKEN MATLAB_KIDS=1 2>&1); then
+            echo "만들기 버튼 열쇠 묶음을 빈 채로 만들었어요."
+          elif echo "$out" | grep -qi "already exists"; then
+            echo "만들기 버튼 열쇠 묶음이 이미 있어요. 그대로 둡니다."
+          else
+            echo "::error::만들기 버튼 열쇠 묶음을 확인하지 못했어요."
+            exit 1
+          fi
 
       - name: 배포 (처음에는 이미지 만들기로 20~40분)
         if: steps.check.outputs.ready == '1'

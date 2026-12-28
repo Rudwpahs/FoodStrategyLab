@@ -7,7 +7,7 @@ import { HttpError } from './repo.ts';
  * 제작은 전처럼 그 작업에서만 돈다. 무료 크레딧이 모자라면 작업 안의 예산 확인(budget_check.py)이 시작 전에 멈춘다.
  * 그래서 여기서는 예산을 줄이는 입력(reserve·takes 등)을 받지도 보내지도 않는다.
  *
- * 열쇠 KIDS_GITHUB_TOKEN은 사용자가 Modal의 matlab-settings에 직접 넣는다 (이 저장소의 Actions 읽기·쓰기 권한만).
+ * 열쇠 KIDS_GITHUB_TOKEN은 사용자가 Modal의 KIDS_GITHUB_TOKEN 묶음에 직접 넣는다 (이 저장소의 Actions 읽기·쓰기 권한만).
  * 열쇠 값과 GitHub의 오류 본문은 화면·로그에 내보내지 않는다.
  */
 const WORKFLOW = 'kid-produce.yml';

@@ -352,7 +352,8 @@ def _setup_voice(env: dict, public_url: str | None) -> None:
     volumes={"/data": data_volume, KIDS_DIR: kids_volume},
     # matlab-studio: GitHub Actions가 배포 때마다 다시 쓰는 열쇠(설정 코드·API 열쇠)
     # matlab-settings: 사용자가 Modal 화면에서 직접 고치는 설정 (배포가 덮어쓰지 않음, 같은 이름이면 이쪽이 우선)
-    secrets=[modal.Secret.from_name("matlab-studio"), modal.Secret.from_name("matlab-settings")],
+    # KIDS_GITHUB_TOKEN: 아기 영상 만들기 버튼 열쇠를 넣는 묶음 (사용자가 만든 이름 그대로, 배포가 덮어쓰지 않음)
+    secrets=[modal.Secret.from_name("matlab-studio"), modal.Secret.from_name("KIDS_GITHUB_TOKEN"), modal.Secret.from_name("matlab-settings")],
     cpu=(0.125, 8.0),
     memory=(1024, 16384),
     max_containers=1,  # DB를 한 곳에서만 쓴다

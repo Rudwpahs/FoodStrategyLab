@@ -4,6 +4,7 @@
 실행: GitHub Actions 'Modal logs' (버튼)
 """
 
+import json
 import os
 
 import modal
@@ -43,6 +44,15 @@ def _check() -> dict:
         try:
             with urllib.request.urlopen(req, timeout=20) as r:
                 out["GitHub 응답 코드"] = r.status
+                run = json.load(r)["workflow_runs"][0]
+            # 시작 권한 확인: 이미 끝난 작업을 멈추라고 해 본다. 권한이 있으면 409(이미 끝남), 없으면 403. 아무것도 바뀌지 않는다
+            if run["status"] == "completed":
+                req = urllib.request.Request(run["url"] + "/cancel", method="POST", headers=dict(req.header_items()))
+                try:
+                    with urllib.request.urlopen(req, timeout=20) as r:
+                        out["만들기 권한"] = r.status
+                except urllib.error.HTTPError as e:
+                    out["만들기 권한"] = {409: "있음", 403: "없음"}.get(e.code, e.code)
         except urllib.error.HTTPError as e:
             out["GitHub 응답 코드"] = e.code
         except Exception as e:
@@ -60,7 +70,6 @@ def studio() -> dict:
     return _check()
 
 
-# 설정 묶음(matlab-settings)에 넣는 대신 같은 이름의 새 묶음으로 만든 경우
 @app.function(image=image, secrets=[modal.Secret.from_name("KIDS_GITHUB_TOKEN")])
 def own_group() -> dict:
     return _check()
@@ -68,7 +77,7 @@ def own_group() -> dict:
 
 @app.local_entrypoint()
 def main() -> None:
-    for title, fn in (("KIDS_GITHUB_TOKEN 묶음", own_group), ("matlab-settings (여기에 있어야 함)", settings), ("matlab-studio (배포 때 지워지는 곳)", studio)):
+    for title, fn in (("KIDS_GITHUB_TOKEN 묶음 (여기에 있어야 함)", own_group), ("matlab-settings", settings), ("matlab-studio (배포 때 지워지는 곳)", studio)):
         print(f"[{title}]")
         for k, v in fn.remote().items():
             print(f"  {k}: {v}")

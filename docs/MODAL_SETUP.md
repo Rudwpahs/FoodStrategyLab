@@ -118,7 +118,7 @@ GitHub 저장소 → **Actions → Deploy to Modal → Run workflow** → 브랜
 | `CLAUDE_MONTHLY_BUDGET_USD` | `100` | Claude API 한 달 사용 한도(달러). 닿으면 그달은 직접 입력만 |
 | `CLAUDE_MODEL` | 서버 기본(상위 모델) | 레시피 읽기·다듬기에 쓸 모델 ID. 싼 모델로 바꾸면 비용이 크게 줄어요 |
 | `CLAUDE_EFFORT` | `high` | 생각 정도: `low`·`medium`·`high`·`xhigh`·`max` |
-| `KIDS_GITHUB_TOKEN` | 없음 | 스튜디오 [아기 영상]의 만들기 버튼 열쇠. GitHub fine-grained 토큰: 저장소는 `FoodStrategyLab` 하나, 권한은 Actions **Read and write**만. 기한이 지나면 새로 만들어 바꾼다 |
+| `KIDS_GITHUB_TOKEN` | 없음 | (`matlab-settings`가 아니라 같은 이름의 묶음 **`KIDS_GITHUB_TOKEN`** 에 넣는다) 스튜디오 [아기 영상]의 만들기 버튼 열쇠. GitHub fine-grained 토큰: 저장소는 `FoodStrategyLab` 하나, 권한은 Actions **Read and write**만. 기한이 지나면 새로 만들어 바꾼다 |
 | `IG_AI_LABEL` | (켜짐) | `0`이면 인스타그램 AI 정보 라벨 요청을 끔 |
 | `PUBLIC_URL` | 자동 | 스튜디오 공개 주소. 자동으로 못 알아낼 때만 넣기 |
 | `VOICE_PARALLEL` | `3` | 후보 목소리를 동시에 만들 GPU 수(1~3). 줄이면 느려지지만 총비용은 거의 같아요 |
