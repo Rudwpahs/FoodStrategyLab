@@ -39,6 +39,9 @@ GPU = os.environ.get("MATLAB_GPU", "L4")
 app = modal.App(APP_NAME)
 data_volume = modal.Volume.from_name("matlab-data", create_if_missing=True, version=2)
 voice_volume = modal.Volume.from_name("matlab-voice", create_if_missing=True, version=2)
+# 아기 영상 자동 제작(tools/kid-lab/produce.py)이 완성본을 두는 저장소. 스튜디오는 보기만 하므로 읽기 전용으로 붙인다
+kids_volume = modal.Volume.from_name("kidlab-outputs", create_if_missing=True, version=2).with_mount_options(read_only=True)
+KIDS_DIR = "/kids"
 
 # ───────────── 웹(스튜디오) 이미지: Node 22 + 렌더용 크롬 라이브러리 + 한글 글꼴 ─────────────
 CHROME_LIBS = (
@@ -261,6 +264,7 @@ def _studio_env(public_url: str | None, instance: str) -> dict:
             "MATLAB_INSTANCE": instance,
             "MATLAB_DATA_DIR": "/data",
             "MATLAB_DB_FILE": LOCAL_DB,
+            "KIDS_DIR": KIDS_DIR,
             "PORT": str(STUDIO_PORT),
             "HOST": "0.0.0.0",
             "COOKIE_SECURE": "1",
@@ -317,6 +321,16 @@ def _wait_http(url: str, seconds: int) -> bool:
     return False
 
 
+def _refresh_kids() -> None:
+    """켜져 있는 동안 새로 만든 아기 영상이 보이게 1분마다 저장소를 새로고침한다."""
+    while True:
+        time.sleep(60)
+        try:
+            kids_volume.reload()
+        except Exception as e:  # 누가 영상을 보는 중이면(열린 파일) 실패한다. 다음 번에 다시 한다
+            print(f"아기 영상 저장소 새로고침을 미뤘어요: {type(e).__name__}")
+
+
 def _setup_voice(env: dict, public_url: str | None) -> None:
     """처음 한 번: '맛조수' 목소리를 만든다 (tools/setup/voice.ts). 그동안 서버가 잠들지 않게 스스로 부른다."""
     # 서버가 켜질 때마다 실행한다 (이미 준비됐으면 몇 초 만에 끝남): 기준 녹음 목소리로 맞춘다
@@ -335,7 +349,7 @@ def _setup_voice(env: dict, public_url: str | None) -> None:
 
 @app.function(
     image=web_image,
-    volumes={"/data": data_volume},
+    volumes={"/data": data_volume, KIDS_DIR: kids_volume},
     # matlab-studio: GitHub Actions가 배포 때마다 다시 쓰는 열쇠(설정 코드·API 열쇠)
     # matlab-settings: 사용자가 Modal 화면에서 직접 고치는 설정 (배포가 덮어쓰지 않음, 같은 이름이면 이쪽이 우선)
     secrets=[modal.Secret.from_name("matlab-studio"), modal.Secret.from_name("matlab-settings")],
@@ -396,6 +410,7 @@ def web() -> None:
 
     atexit.register(_shutdown)
     threading.Thread(target=_setup_voice, args=(env, public_url), daemon=True).start()
+    threading.Thread(target=_refresh_kids, daemon=True).start()
 
 
 # ───────────── 견본 영상 한 편 (E2E 3단계를 운영과 같은 환경에서) ─────────────

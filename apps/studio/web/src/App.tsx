@@ -10,6 +10,7 @@ import { ProjectList } from './pages/ProjectList.tsx';
 import { ProjectPage } from './pages/ProjectPage.tsx';
 import { AuditPage } from './pages/AuditPage.tsx';
 import { PlanPage } from './pages/PlanPage.tsx';
+import { KidsPage } from './pages/KidsPage.tsx';
 import { LogoMark } from './components/LogoMark.tsx';
 
 type Toast = { text: string; error?: boolean } | null;
@@ -114,9 +115,10 @@ export const App: React.FC = () => {
   else if (hash.startsWith('#/audit')) page = <AuditPage />;
   else if (hash.startsWith('#/auto')) page = <AutoPage />;
   else if (hash.startsWith('#/plan')) page = <PlanPage />;
+  else if (hash.startsWith('#/kids')) page = <KidsPage />;
   else page = <ProjectList />;
 
-  const tab = hash.startsWith('#/new') ? 'new' : hash.startsWith('#/character') ? 'character' : hash.startsWith('#/account') ? 'account' : hash.startsWith('#/audit') ? 'audit' : hash.startsWith('#/plan') ? 'plan' : 'list';
+  const tab = hash.startsWith('#/new') ? 'new' : hash.startsWith('#/character') ? 'character' : hash.startsWith('#/account') ? 'account' : hash.startsWith('#/audit') ? 'audit' : hash.startsWith('#/plan') ? 'plan' : hash.startsWith('#/kids') ? 'kids' : 'list';
   // 콘텐츠 한 편을 연 동안 '콘텐츠'는 지금 화면(page)이 아니라 지금 있는 묶음(true)
   const listCurrent = tab === 'list' ? (project ? 'true' : 'page') : undefined;
   const logout = async () => {
@@ -133,6 +135,7 @@ export const App: React.FC = () => {
         </a>
         <nav aria-label="주요 메뉴">
           <a href="#/" className={tab === 'list' ? 'active' : ''} aria-current={listCurrent}>콘텐츠</a>
+          <a href="#/kids" className={tab === 'kids' ? 'active' : ''} aria-current={tab === 'kids' ? 'page' : undefined}>아기 영상</a>
           <a href="#/plan" className={tab === 'plan' ? 'active' : ''} aria-current={tab === 'plan' ? 'page' : undefined}>계획</a>
           <a href="#/new" className={tab === 'new' ? 'active' : ''} aria-current={tab === 'new' ? 'page' : undefined}>새로 만들기</a>
           <a href="#/character" className={tab === 'character' ? 'active' : ''} aria-current={tab === 'character' ? 'page' : undefined}>맛조수·목소리</a>
@@ -153,6 +156,10 @@ export const App: React.FC = () => {
         <a href="#/" className={tab === 'list' ? 'active' : ''} aria-current={listCurrent}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 9h8M8 13h8M8 17h5" /></svg>
           콘텐츠
+        </a>
+        <a href="#/kids" className={tab === 'kids' ? 'active' : ''} aria-current={tab === 'kids' ? 'page' : undefined}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="12" cy="13" r="8" /><path d="M12 5c0-2 2-2.5 3-1.5M9 12h.01M15 12h.01M9.5 16c1.5 1.3 3.5 1.3 5 0" /></svg>
+          아기 영상
         </a>
         <a href="#/plan" className={tab === 'plan' ? 'active' : ''} aria-current={tab === 'plan' ? 'page' : undefined}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6" /></svg>

@@ -30,5 +30,9 @@ jobs:
         run: modal container list || true
       - name: 시스템 기록 (컨테이너 시작·종료·메모리)
         run: modal app logs matlab-studio --source system --tail "${LINES:-200}" --timestamps --show-function-id 2>&1 | cut -c1-300 || true
+      - name: 아기 영상 저장소 (스튜디오 [아기 영상] 화면이 보는 폴더 이름과 완성본)
+        run: |
+          modal volume ls kidlab-outputs runs --json | python3 -c "import json,sys; print('\n'.join(sorted(str(x.get('Filename') or x.get('filename') or x) for x in json.load(sys.stdin))))" | tee runs.txt || true
+          for r in $(tail -40 runs.txt); do echo "$r: $(modal volume ls kidlab-outputs "$r" --json | grep -oE 'kids_[a-z0-9_]+\.mp4|kf[0-9]+\.png' | sort -u | tr '\n' ' ')"; done
       - name: 오류 기록 보는 곳
         run: echo "오류 기록(stderr)은 공개 로그에 찍지 않아요. Modal 화면 → Apps → matlab-studio → web/Voice → Logs 에서 보세요."

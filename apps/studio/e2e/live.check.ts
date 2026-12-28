@@ -11,6 +11,7 @@ test('F1 /api/health: 살아 있고 Claude 설정됨', async ({ request }) => {
   const body = await r.json();
   expect(body.ok).toBe(true);
   expect(body.ai, 'ANTHROPIC_API_KEY 설정').toBe(true);
+  expect(body.kids, '아기 영상 저장소 연결 (deploy/modal/app.py KIDS_DIR)').toBe(true);
 });
 
 test('F2 첫 화면: 로그인 화면이 뜬다', async ({ page }) => {

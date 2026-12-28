@@ -24,6 +24,7 @@ on:
       - 'apps/studio/**'
       - 'packages/**'
       - 'tools/setup/**'
+      - 'tools/kid-lab/stories/**'
       - 'deploy/modal/**'
       - 'package.json'
       - 'package-lock.json'
