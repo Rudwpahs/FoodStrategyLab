@@ -1,4 +1,6 @@
 name: Kid produce (auto video)
+# 스튜디오 [아기 영상] 화면이 이 제목과 아래 단계 이름을 읽는다 (apps/studio/server/kidMake.ts)
+run-name: "Kid produce: ${{ inputs.story }} (${{ inputs.keyframes_only == 'true' && 'frames' || 'video' }})"
 
 # 아이 영상 자동 제작: 이야기 파일(tools/kid-lab/stories/<id>.json, 쉼표로 여러 편) → 완성 영상 (tools/kid-lab/produce.py).
 # 사람이 고르는 단계 없이 그림 → 영상 → 목소리 → 립싱크 → 합성 → 자동 품질 검사까지 한 번에.

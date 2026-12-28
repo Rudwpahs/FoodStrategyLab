@@ -1,22 +1,52 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../App.tsx';
 import { whenKst } from '../autoApi.ts';
-import { SPEAKER, kidsApi, splitRuns, type KidOverview, type KidRun, type KidStory } from '../kidsApi.ts';
+import { Sheet } from '../components/Sheet.tsx';
+import { MAKE_MODES, SPEAKER, jobText, kidsApi, makeChoices, splitRuns, type KidMakeMode, type KidMakeStatus, type KidOverview, type KidRun, type KidStory } from '../kidsApi.ts';
 
 /**
- * 아기 영상 (#/kids): 동생·오빠가 나오는 자동 제작 영상을 보고 내려받는다.
- * 보기만 한다. 제작은 무료 크레딧을 쓰므로 여기서 시작하지 않고, 스튜디오 승인·게시 흐름과도 이어지지 않는다.
+ * 아기 영상 (#/kids): 동생·오빠가 나오는 자동 제작 영상을 만들고, 보고, 내려받는다.
+ * 무료 크레딧을 쓰는 만들기는 확인창을 거친다. 스튜디오 승인·게시 흐름과는 이어지지 않는다.
  */
 export const KidsPage: React.FC = () => {
   const { run } = useApp();
   const [data, setData] = useState<KidOverview | null>(null);
   const [failed, setFailed] = useState(false);
+  const [make, setMake] = useState<KidMakeStatus | null>(null);
+  const [choosing, setChoosing] = useState<KidStory | null>(null);
 
+  const loadMake = useCallback(() => kidsApi.makeStatus().then(setMake, () => undefined), []);
   const load = useCallback(() => {
     setFailed(false);
     void run(kidsApi.overview).then((r) => (r ? setData(r) : setFailed(true)));
-  }, [run]);
+    void loadMake();
+  }, [run, loadMake]);
   useEffect(load, [load]);
+
+  // 만드는 동안 20초마다 상태를 본다
+  const active = Boolean(make?.active);
+  useEffect(() => {
+    if (!active) return;
+    const poll = setInterval(() => void loadMake(), 20_000);
+    return () => clearInterval(poll);
+  }, [active, loadMake]);
+  // 끝나면 목록을 새로 읽는다. 저장소 새로고침이 1분 간격이라 조금 뒤에 한 번 더
+  const wasActive = useRef(false);
+  useEffect(() => {
+    const ended = wasActive.current && !active;
+    wasActive.current = active;
+    if (!ended) return;
+    load();
+    const again = setTimeout(load, 75_000);
+    return () => clearTimeout(again);
+  }, [active, load]);
+
+  const titles = Object.fromEntries((data?.stories ?? []).map((s) => [s.id, s.title]));
+  const stop = async () => {
+    if (!make?.active || !confirm('만들기를 멈출까요? 그때까지 쓴 크레딧은 돌아오지 않아요.')) return;
+    await run(() => kidsApi.cancel(make.active!.id), '멈추라고 했어요. 1분쯤 걸려요');
+    void loadMake();
+  };
 
   const made = data?.stories.filter((s) => s.runs.length > 0) ?? [];
   const waiting = data?.stories.filter((s) => s.runs.length === 0) ?? [];
@@ -26,7 +56,7 @@ export const KidsPage: React.FC = () => {
       <div className="page-head">
         <div>
           <h1>아기 영상</h1>
-          <div className="lead">동생과 오빠가 나오는 영상을 보고 내려받아요. 아직 승인 전인 영상이라, 올리기 전에 끝까지 한 번 봐 주세요.</div>
+          <div className="lead">동생과 오빠가 나오는 영상을 만들고 내려받아요. 아직 승인 전인 영상이라, 올리기 전에 끝까지 한 번 봐 주세요.</div>
         </div>
         <div className="spacer" />
         <button className="btn" onClick={load}>새로고침</button>
@@ -43,9 +73,26 @@ export const KidsPage: React.FC = () => {
       ) : (
         <div className="stack">
           {!data.connected && <div className="issue warning">영상 저장소가 연결되지 않아 이야기만 보여요. 클라우드 스튜디오에서 열면 영상이 나와요.</div>}
+          {make?.problem && <div className="issue warning">{make.problem}</div>}
+          {make?.active ? (
+            <div className="issue info row" role="status">
+              <span style={{ flex: '1 1 200px' }}>
+                <b>{jobText(make.active, titles)}</b>
+                <br />
+                {whenKst(make.active.startedAt)} 시작. 앱을 닫아도 계속 만들어요.
+              </span>
+              {make.active.id > 0 && <button className="btn small" onClick={() => void stop()}>멈추기</button>}
+            </div>
+          ) : (
+            make?.last && ['no-credit', 'failed', 'canceled'].includes(make.last.state) && (
+              <div className={`issue ${make.last.state === 'canceled' ? 'info' : 'warning'}`}>
+                {jobText(make.last, titles)}. ({whenKst(make.last.startedAt)})
+              </div>
+            )
+          )}
           {made.length > 0 && <div className="issue info">인스타그램에 올릴 때는 ‘AI로 만든 영상’ 표시를 꼭 켜 주세요. 진짜 아이처럼 보이는 영상이에요.</div>}
           {made.map((s) => (
-            <StoryCard key={s.id} story={s} />
+            <StoryCard key={s.id} story={s} busy={Boolean(make?.active)} onMake={() => setChoosing(s)} />
           ))}
           {waiting.length > 0 && (
             <section className="group" aria-label="아직 안 만든 이야기">
@@ -54,24 +101,96 @@ export const KidsPage: React.FC = () => {
               </h2>
               <div className="stack">
                 {waiting.map((s) => (
-                  <StoryCard key={s.id} story={s} />
+                  <StoryCard key={s.id} story={s} busy={Boolean(make?.active)} onMake={() => setChoosing(s)} />
                 ))}
               </div>
             </section>
           )}
         </div>
       )}
+      {choosing && (
+        <MakeSheet
+          story={choosing}
+          configured={make?.configured ?? null}
+          onClose={() => setChoosing(null)}
+          onStarted={() => {
+            setChoosing(null);
+            void loadMake();
+            scrollTo({ top: 0 }); // 진행 상황은 맨 위에 있다
+          }}
+        />
+      )}
     </div>
   );
 };
 
-const StoryCard: React.FC<{ story: KidStory }> = ({ story }) => {
+/** GitHub 열쇠 만들기 화면 (이름·기한·권한이 채워져 열린다. 저장소는 직접 고른다) */
+const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?name=matlab-kids&description=Kids+video+button&expires_in=366&actions=write';
+
+const MakeSheet: React.FC<{ story: KidStory; configured: boolean | null; onClose: () => void; onStarted: () => void }> = ({ story, configured, onClose, onStarted }) => {
+  const { run } = useApp();
+  const choices = makeChoices(splitRuns(story.runs).preview !== null);
+  const [mode, setMode] = useState<KidMakeMode>(choices[0]!);
+  const [busy, setBusy] = useState(false);
+  const start = async () => {
+    setBusy(true);
+    const job = await run(() => kidsApi.make(story.id, mode), '만들기를 시작했어요');
+    setBusy(false);
+    if (job) onStarted();
+  };
+  return (
+    <Sheet title={`${story.title} 만들기`} onClose={onClose} busy={busy}>
+      {configured === null ? (
+        <div>만들 수 있는지 확인하지 못했어요. 창을 닫고 새로고침해 주세요.</div>
+      ) : !configured ? (
+        <div className="stack small">
+          <div>처음 한 번만 열쇠를 넣으면 이 버튼으로 만들 수 있어요. 열쇠는 비밀번호와 같으니 채팅이나 다른 곳에 붙여 넣지 마세요.</div>
+          <ol className="kid-steps">
+            <li>
+              <a href={TOKEN_URL} target="_blank" rel="noreferrer">GitHub 열쇠 만들기</a>를 열어요. 이름과 권한은 채워져 있어요.
+            </li>
+            <li>Repository access에서 <b>Only select repositories</b>를 누르고 <b>FoodStrategyLab</b>을 골라요.</li>
+            <li>맨 아래 <b>Generate token</b>을 누르고 나온 열쇠를 복사해요.</li>
+            <li>
+              <a href="https://modal.com/secrets" target="_blank" rel="noreferrer">Modal의 Secrets</a>에서 <b>matlab-settings</b>를 고쳐요. 이름은 <b>KIDS_GITHUB_TOKEN</b>, 값은 복사한 열쇠예요.
+            </li>
+            <li>스튜디오를 20분쯤 닫아 두었다가 다시 열면 적용돼요.</li>
+          </ol>
+        </div>
+      ) : (
+        <>
+          <fieldset className="kid-modes" disabled={busy}>
+            <legend className="sr-only">무엇을 만들까요?</legend>
+            {choices.map((m, i) => (
+              <label key={m} className={m === mode ? 'on' : ''}>
+                <input type="radio" name="kid-mode" checked={m === mode} onChange={() => setMode(m)} />
+                <span>
+                  <b>{MAKE_MODES[m].label}</b>
+                  {i === 0 && <span className="badge approved">추천</span>}
+                  <span className="small muted">{MAKE_MODES[m].detail}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="small muted">시작하기 전에 이번 달 무료 크레딧을 확인하고, 모자라면 만들지 않아요.</div>
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn primary" onClick={() => void start()} disabled={busy}>{busy ? '시작하는 중…' : '크레딧 쓰고 만들기'}</button>
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+};
+
+const StoryCard: React.FC<{ story: KidStory; busy: boolean; onMake: () => void }> = ({ story, busy, onMake }) => {
   const { latest, preview, older } = splitRuns(story.runs);
   return (
     <section className="card stack" aria-label={story.title}>
       <div className="card-head">
         <h2>{story.title}</h2>
         <span className="muted">{story.dishName}</span>
+        <div className="spacer" />
+        <button className="btn small" onClick={onMake} disabled={busy}>{latest ? '새로 만들기' : '영상 만들기'}</button>
       </div>
       <div className="kid-main">
         {latest && <RunVideos run={latest} />}

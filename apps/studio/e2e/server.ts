@@ -20,6 +20,7 @@ import { fakeStoryCall } from './fakeStories.ts';
 import { AuditSummarizer } from '../server/auditSummary.ts';
 import { fakeAuditCall } from './fakeAudit.ts';
 import { fakeMetaRouter, newFakeMetaState } from '../server/fakeMeta.ts';
+import { FAKE_GH_TOKEN, fakeGithubRouter, newFakeGithubState } from '../server/fakeGithub.ts';
 import { ScriptReviser } from '../server/scriptReviser.ts';
 import { fakeReviseCall } from './fakeRevise.ts';
 import type { RenderQaIssue } from '../server/repo.ts';
@@ -131,6 +132,8 @@ const IG_ENV = {
   IG_ALLOW_HTTP: '1',
   IG_POLL_MS: '50',
 };
+const github = newFakeGithubState();
+process.env.KIDS_GITHUB_API = `http://127.0.0.1:${port}/__e2e/github`;
 await startServer(port, {
   deps: (repo) => ({
     startRender: (r, pid, origin, keepAlive) => startRender(r, pid, origin, keepAlive, { renderer, audit }),
@@ -159,6 +162,13 @@ await startServer(port, {
     });
     // Meta를 몇 번 불렀는지 ('먼저 시험'이 Meta를 부르지 않는지 확인)
     app.get('/__e2e/meta-calls', (_req, res) => res.json({ calls: meta.calls.length, published: meta.published, replies: meta.replies.length, dms: meta.dms.length }));
+    // 가짜 GitHub(아기 영상 만들기)를 켜고 끈다. 실제 GitHub는 부르지 않는다
+    app.use('/__e2e/github', fakeGithubRouter(github));
+    app.post('/__e2e/kids-make', (req, res) => {
+      if (req.body?.on === true) process.env.KIDS_GITHUB_TOKEN = FAKE_GH_TOKEN;
+      else delete process.env.KIDS_GITHUB_TOKEN;
+      res.json({ dispatches: github.dispatches });
+    });
     app.post('/__e2e/hold', (req, res) => {
       control.hold = req.body?.hold === true;
       if (!control.hold) for (const f of control.release.splice(0)) f();

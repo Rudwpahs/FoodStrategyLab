@@ -13,20 +13,20 @@
 | `packages/recipe-core` | 규칙·순수 함수: 레시피 모델, 원본 대조(`fidelity.ts`), 훅 15종(`hooks.ts`), 연출 6종(`styles.ts`), 후보 5개(`candidates.ts`), AI 이야기 대본 프롬프트·검사(`generator/story.ts`), 웃음 형식 7가지·돌려쓰기(10편 중 3~4편, `generator/humor.ts`) |
 | `packages/video` | Remotion + Three.js 렌더: 3D 무대 5곳(주방·시장·식탁·찬장·연구실, `three/places.ts`·`Sets.tsx`)·맛조수·음식(`foodShapes.ts`, 만화풍 재질 `toon.ts`), 실제 촬영 영상 모드(`realFootage.ts`·`clipSound.ts`·`components/Narrator.tsx`, 촬영 목록은 recipe-core `shotList.ts`), 자막, 자막 강조·줄 나누기(`captionStyle.ts`), 자막 어절 시간을 받아쓰기·실제 쉼에 맞추기(`wordAlign.ts`), 입 모양을 목소리 크기에 맞추기(`lipSync.ts`)·한글 발음(모음·ㅁㅂㅍ)에 맞춘 입 모양 7가지(`visemes.ts`, 확인 도구 `tools/content-lab/visemeframes.ts`), 농담 장면 2D 그림 17가지(`gags/`, 진지한 엉뚱 가이드 14 + 글자 그대로 3: 우체통·부채·재우기), 사연 편지 카드(`SceneCard` `LetterCard`), 효과음(`sfx.ts`), 배경 음악·더킹(`music.ts`, CC0 곡은 `assets/bgm`), 렌더러(`render.ts`), 완성 영상 자동 품질 검사(`qa.ts`: 대사 잘림·무음·검은 화면·받아쓰기 대조) |
 | `packages/publishing` | 블로그(자동·전문가 답변형), SNS 문구, 일관성 검사, 문체 점검(AI 티: im-not-ai 규칙, `aiTells.ts`), im-not-ai 윤문 룰북·요청문·게이트(`imNotAi/`), ZIP |
-| `apps/studio/server` | Express 5 + node:sqlite: API, 로그인(`auth.ts`), 제작 파이프라인(`pipeline.ts`), VoiceStudio 연동(`voicestudio.ts`, `tts.ts`), 레시피 읽기(`recipeReader.ts`)·AI 티 다듬기(`humanize.ts`)·AI 이야기 대본(`storyWriter.ts`)·쉬운 말 수정 요청(`scriptReviser.ts`)·계정 진단(`audit.ts`, `auditSummary.ts`) (Claude API·월 한도 공유), 주간 계획·승인 대기열(`planSlots.ts`, `planApi.ts`), 예약 게시·댓글 답장(`autoPilot.ts`, `commentRules.ts`, 기본 꺼짐), 아기 영상 보기(`kidVideos.ts`, 읽기 전용: 제작 저장소 `kidlab-outputs`를 `KIDS_DIR`로 본다) |
+| `apps/studio/server` | Express 5 + node:sqlite: API, 로그인(`auth.ts`), 제작 파이프라인(`pipeline.ts`), VoiceStudio 연동(`voicestudio.ts`, `tts.ts`), 레시피 읽기(`recipeReader.ts`)·AI 티 다듬기(`humanize.ts`)·AI 이야기 대본(`storyWriter.ts`)·쉬운 말 수정 요청(`scriptReviser.ts`)·계정 진단(`audit.ts`, `auditSummary.ts`) (Claude API·월 한도 공유), 주간 계획·승인 대기열(`planSlots.ts`, `planApi.ts`), 예약 게시·댓글 답장(`autoPilot.ts`, `commentRules.ts`, 기본 꺼짐), 아기 영상 보기(`kidVideos.ts`, 읽기 전용: 제작 저장소 `kidlab-outputs`를 `KIDS_DIR`로 본다)·만들기 버튼(`kidMake.ts`: GitHub 작업을 대신 시작, 예산 확인은 그 작업 안에서) |
 | `apps/studio/web` | React 19 화면 (Vite) |
 | `apps/android` | 스튜디오를 여는 안드로이드 WebView 앱 |
 | `deploy/modal/` | 기본 배포: Modal 클라우드(`app.py` 웹+GPU 목소리, `voice_proxy.py`), `.github/workflows/modal-deploy.yml`, 안내 `docs/MODAL_SETUP.md` |
 | `deploy/oracle/install.sh` | 대안: 오라클(Ubuntu) 한 번에 설치 |
 | `docs/brand` | 브랜드 색·로고·보고서 받는 방식. 보고서나 정리 페이지를 만들 때 따른다 |
-| `tools/kid-lab` | 아기 영상 자동 제작(`produce.py`, GitHub 작업 `kid-produce.yml`), 이야기 `stories/*.json`. 완성본은 스튜디오 [아기 영상] 화면(`#/kids`)에 보인다. 제작 시작은 화면에 없다 |
+| `tools/kid-lab` | 아기 영상 자동 제작(`produce.py`, GitHub 작업 `kid-produce.yml`), 이야기 `stories/*.json`. 완성본은 스튜디오 [아기 영상] 화면(`#/kids`)에 보이고, 거기서 만들기도 시작한다. 작업 제목·단계 이름은 `kidMake.ts`가 읽으니 함께 바꾼다 |
 | `tools/content-lab`, `tools/setup` | 파일럿 렌더·검증 도구, 서버 목소리 자동 준비 |
 
 ## 명령
 
 ```
 npm ci            # 설치 (Node 22.13 이상)
-npm test          # Vitest 전체 (현재 876개 통과, 화면 로직 테스트는 apps/studio/web/src/*.test.ts)
+npm test          # Vitest 전체 (현재 886개 통과, 화면 로직 테스트는 apps/studio/web/src/*.test.ts)
 npm run typecheck # tsc (tools 포함)
 npm run dev       # 개발 서버 http://localhost:5178
 npm run start     # 화면 묶음을 만든 뒤 빠른 실행 모드

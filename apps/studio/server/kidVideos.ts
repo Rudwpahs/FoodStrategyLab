@@ -7,7 +7,7 @@ import { HttpError } from './repo.ts';
 
 /**
  * 아기 영상 (#/kids): 자동 제작(tools/kid-lab/produce.py)이 만든 영상·첫 그림을 스튜디오에서 본다.
- * 읽기만 한다: 여기서 제작을 시작하지 않고(무료 크레딧을 쓰므로), 승인·내보내기·게시 흐름에도 넣지 않는다.
+ * 이 파일은 읽기만 한다 (만들기 버튼은 kidMake.ts). 승인·내보내기·게시 흐름에는 넣지 않는다.
  * 클라우드에서는 제작 저장소(kidlab-outputs)를 읽기 전용으로 붙인 폴더를 본다 (deploy/modal/app.py의 KIDS_DIR).
  */
 const kidsDir = () => path.resolve(process.env.KIDS_DIR ?? path.join(DATA_DIR, 'kids'));
