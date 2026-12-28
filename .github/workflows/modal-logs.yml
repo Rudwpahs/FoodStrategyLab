@@ -34,6 +34,14 @@ jobs:
       - name: 아기 영상 만들기 열쇠 (맞다/아니다만 찍음)
         run: |
           modal run tools/kid-lab/check_key.py 2>&1 | grep -E '^\[|^  .*: |Error' || true
+      - name: 열쇠를 다른 곳에 넣었는지 (GitHub 비밀값에 있는지, Modal 비밀값 묶음 이름과 만든 때)
+        env:
+          IN_GITHUB: ${{ secrets.KIDS_GITHUB_TOKEN != '' }}
+        run: |
+          echo "GitHub 비밀값에 KIDS_GITHUB_TOKEN이 있음: $IN_GITHUB"
+          modal environment list --json | python3 -c "import json,sys; print('Modal 환경 수:', len(json.load(sys.stdin)))" || true
+          # 이름 칸에 열쇠를 잘못 넣었을 수도 있어 열쇠 모양은 가린다
+          modal secret list --json | sed -E 's/(github_pat_|ghp_)[A-Za-z0-9_]*/(가림)/g' | tr -d '\n' | sed 's/},/},\n/g'; echo
       - name: 아기 영상 저장소 (스튜디오 [아기 영상] 화면이 보는 폴더 이름과 완성본)
         run: |
           modal volume ls kidlab-outputs runs --json | python3 -c "import json,sys; print('\n'.join(sorted(str(x.get('Filename') or x.get('filename') or x) for x in json.load(sys.stdin))))" | tee runs.txt || true
