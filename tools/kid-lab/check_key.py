@@ -23,7 +23,10 @@ def _check() -> dict:
 
     env = dict(os.environ)
     value = env.get(NAME, "")
+    # 스튜디오가 읽는 설정 이름 (docs/MODAL_SETUP.md). 값은 찍지 않고 어느 묶음에 있는지만 본다
+    known = ("CLAUDE_EFFORT", "CLAUDE_MODEL", "CLAUDE_MONTHLY_BUDGET_USD", "IG_AI_LABEL", "PUBLIC_URL", "VOICE_PARALLEL")
     out = {
+        "스튜디오 설정 수": sum(n in env for n in known),
         "이름이 정확히 있음": NAME in env,
         "값이 비어 있지 않음": bool(value.strip()),
         "값이 GitHub 열쇠 모양": _looks_like_key(value),
@@ -57,9 +60,15 @@ def studio() -> dict:
     return _check()
 
 
+# 설정 묶음(matlab-settings)에 넣는 대신 같은 이름의 새 묶음으로 만든 경우
+@app.function(image=image, secrets=[modal.Secret.from_name("KIDS_GITHUB_TOKEN")])
+def own_group() -> dict:
+    return _check()
+
+
 @app.local_entrypoint()
 def main() -> None:
-    for title, fn in (("matlab-settings (여기에 있어야 함)", settings), ("matlab-studio (배포 때 지워지는 곳)", studio)):
+    for title, fn in (("KIDS_GITHUB_TOKEN 묶음", own_group), ("matlab-settings (여기에 있어야 함)", settings), ("matlab-studio (배포 때 지워지는 곳)", studio)):
         print(f"[{title}]")
         for k, v in fn.remote().items():
             print(f"  {k}: {v}")
