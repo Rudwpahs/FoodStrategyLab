@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../App.tsx';
 import { whenKst } from '../autoApi.ts';
+import { KidPostSetup, KidPostSheet } from '../components/KidPosting.tsx';
 import { Sheet } from '../components/Sheet.tsx';
-import { MAKE_MODES, SPEAKER, jobText, kidsApi, makeChoices, splitRuns, type KidMakeMode, type KidMakeStatus, type KidOverview, type KidRun, type KidStory } from '../kidsApi.ts';
+import { MAKE_MODES, SPEAKER, jobText, kidsApi, makeChoices, splitRuns, type KidMakeMode, type KidMakeStatus, type KidOverview, type KidPostOverview, type KidRun, type KidStory } from '../kidsApi.ts';
 
 /**
- * 아기 영상 (#/kids): 동생·오빠가 나오는 자동 제작 영상을 만들고, 보고, 내려받는다.
- * 무료 크레딧을 쓰는 만들기는 확인창을 거친다. 스튜디오 승인·게시 흐름과는 이어지지 않는다.
+ * 아기 영상 (#/kids): 동생·오빠가 나오는 자동 제작 영상을 만들고, 보고, 승인해서 인스타그램에 올린다.
+ * 무료 크레딧을 쓰는 만들기와 실제 계정에 올리기는 확인창을 거친다.
  */
 export const KidsPage: React.FC = () => {
   const { run } = useApp();
@@ -15,13 +16,26 @@ export const KidsPage: React.FC = () => {
   const [make, setMake] = useState<KidMakeStatus | null>(null);
   const [choosing, setChoosing] = useState<KidStory | null>(null);
 
+  const [posts, setPosts] = useState<KidPostOverview | null>(null);
+  const [posting, setPosting] = useState<{ story: KidStory; run: KidRun; url: string } | null>(null);
+
+  const loadPosts = useCallback(() => kidsApi.posts().then(setPosts, () => undefined), []);
   const loadMake = useCallback(() => kidsApi.makeStatus().then(setMake, () => undefined), []);
   const load = useCallback(() => {
     setFailed(false);
     void run(kidsApi.overview).then((r) => (r ? setData(r) : setFailed(true)));
     void loadMake();
-  }, [run, loadMake]);
+    void loadPosts();
+  }, [run, loadMake, loadPosts]);
   useEffect(load, [load]);
+
+  // 올리거나 시험하는 동안 5초마다 상태를 본다
+  const sending = Boolean(posts?.rehearsing || posts?.posts.some((p) => p.status === 'posting'));
+  useEffect(() => {
+    if (!sending) return;
+    const poll = setInterval(() => void loadPosts(), 5_000);
+    return () => clearInterval(poll);
+  }, [sending, loadPosts]);
 
   // 만드는 동안 20초마다 상태를 본다
   const active = Boolean(make?.active);
@@ -49,6 +63,9 @@ export const KidsPage: React.FC = () => {
   };
 
   const made = data?.stories.filter((s) => s.runs.length > 0) ?? [];
+  const sampleRun = data?.stories.map((s) => splitRuns(s.runs).latest).find((r) => r !== null);
+  const sample = sampleRun ? { run: sampleRun.id, url: sampleRun.videos[0]!.url } : null;
+  const openPost = (story: KidStory): OnPost => (posts?.canApprove ? (r, url) => setPosting({ story, run: r, url }) : null);
   const waiting = data?.stories.filter((s) => s.runs.length === 0) ?? [];
 
   return (
@@ -56,7 +73,7 @@ export const KidsPage: React.FC = () => {
       <div className="page-head">
         <div>
           <h1>아기 영상</h1>
-          <div className="lead">동생과 오빠가 나오는 영상을 만들고 내려받아요. 아직 승인 전인 영상이라, 올리기 전에 끝까지 한 번 봐 주세요.</div>
+          <div className="lead">동생과 오빠가 나오는 영상을 만들고, 끝까지 본 뒤 승인하면 인스타그램에 올려요.</div>
         </div>
         <div className="spacer" />
         <button className="btn" onClick={load}>새로고침</button>
@@ -90,9 +107,14 @@ export const KidsPage: React.FC = () => {
               </div>
             )
           )}
-          {made.length > 0 && <div className="issue info">인스타그램에 올릴 때는 ‘AI로 만든 영상’ 표시를 꼭 켜 주세요. 진짜 아이처럼 보이는 영상이에요.</div>}
+          {posts && <KidPostSetup posts={posts} sample={sample} onChange={() => void loadPosts()} />}
+          {made.length > 0 && (
+            <div className="issue info">
+              진짜 아이처럼 보이지만 AI로 만든 영상이에요. 여기서 올리면 ‘AI 정보’ 표시가 붙어요. 내려받아 직접 올릴 때는 표시를 꼭 켜 주세요. 인스타그램 프로필 편집에서 ‘AI 생성 프로필’ 표시도 한 번 켜 주세요. 표시가 없으면 새로운 사람에게 추천되지 않을 수 있어요.
+            </div>
+          )}
           {made.map((s) => (
-            <StoryCard key={s.id} story={s} busy={Boolean(make?.active)} onMake={() => setChoosing(s)} />
+            <StoryCard key={s.id} story={s} busy={Boolean(make?.active)} onMake={() => setChoosing(s)} onPost={openPost(s)} />
           ))}
           {waiting.length > 0 && (
             <section className="group" aria-label="아직 안 만든 이야기">
@@ -101,12 +123,26 @@ export const KidsPage: React.FC = () => {
               </h2>
               <div className="stack">
                 {waiting.map((s) => (
-                  <StoryCard key={s.id} story={s} busy={Boolean(make?.active)} onMake={() => setChoosing(s)} />
+                  <StoryCard key={s.id} story={s} busy={Boolean(make?.active)} onMake={() => setChoosing(s)} onPost={openPost(s)} />
                 ))}
               </div>
             </section>
           )}
         </div>
+      )}
+      {posting && posts && (
+        <KidPostSheet
+          story={posting.story}
+          kidRun={posting.run}
+          url={posting.url}
+          posts={posts}
+          onClose={() => setPosting(null)}
+          onDone={() => {
+            setPosting(null);
+            void loadPosts();
+            scrollTo({ top: 0 }); // 예약 목록은 맨 위에 있다
+          }}
+        />
       )}
       {choosing && (
         <MakeSheet
@@ -182,7 +218,9 @@ const MakeSheet: React.FC<{ story: KidStory; configured: boolean | null; onClose
   );
 };
 
-const StoryCard: React.FC<{ story: KidStory; busy: boolean; onMake: () => void }> = ({ story, busy, onMake }) => {
+type OnPost = ((run: KidRun, url: string) => void) | null;
+
+const StoryCard: React.FC<{ story: KidStory; busy: boolean; onMake: () => void; onPost: OnPost }> = ({ story, busy, onMake, onPost }) => {
   const { latest, preview, older } = splitRuns(story.runs);
   return (
     <section className="card stack" aria-label={story.title}>
@@ -193,7 +231,7 @@ const StoryCard: React.FC<{ story: KidStory; busy: boolean; onMake: () => void }
         <button className="btn small" onClick={onMake} disabled={busy}>{latest ? '새로 만들기' : '영상 만들기'}</button>
       </div>
       <div className="kid-main">
-        {latest && <RunVideos run={latest} />}
+        {latest && <RunVideos run={latest} onPost={onPost} />}
         <div className="stack">
           {story.topic && <div>{story.topic}</div>}
           <ol className="kid-lines" aria-label="대사">
@@ -239,7 +277,7 @@ const StoryCard: React.FC<{ story: KidStory; busy: boolean; onMake: () => void }
           <summary>예전 판 {older.length}개</summary>
           <div className="kid-older">
             {older.map((r) => (
-              <RunVideos key={r.id} run={r} />
+              <RunVideos key={r.id} run={r} onPost={onPost} />
             ))}
           </div>
         </details>
@@ -248,11 +286,12 @@ const StoryCard: React.FC<{ story: KidStory; busy: boolean; onMake: () => void }
   );
 };
 
-const RunVideos: React.FC<{ run: KidRun }> = ({ run }) => (
+const RunVideos: React.FC<{ run: KidRun; onPost: OnPost }> = ({ run, onPost }) => (
   <div className="kid-run">
     {run.videos.map((v) => (
       <div key={v.url} className="stack" style={{ gap: 8 }}>
         <video className="kid-video" src={v.url} poster={run.frames[0]} controls playsInline preload="none" />
+        {onPost && <button className="btn small primary" onClick={() => onPost(run, v.url)}>인스타그램에 올리기</button>}
         <a className="btn small" href={`${v.url}?download`} download>
           {v.silent ? '말 없는 영상 내려받기' : '영상 내려받기'}
         </a>

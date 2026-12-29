@@ -414,6 +414,37 @@ def web() -> None:
     threading.Thread(target=_refresh_kids, daemon=True).start()
 
 
+# ───────────── 예약 게시 때 서버 깨우기 ─────────────
+# 스튜디오는 쉬면 잠들어서 예약 시각에 스스로 올리지 못한다. 가장 작은 작업이 10분마다 다음 게시 시각(next-post.json,
+# autoPilot.ts가 적음)만 보고, 곧 올릴 것이 있을 때만 스튜디오를 연다. 올리는 일은 스튜디오가 한다.
+@app.function(
+    image=modal.Image.debian_slim(python_version="3.12"),
+    volumes={"/data": data_volume.with_mount_options(read_only=True)},
+    schedule=modal.Cron("*/10 * * * *"),
+    cpu=0.125,
+    memory=128,
+    scaledown_window=2,
+    timeout=330,
+)
+def wake_for_post() -> None:
+    from datetime import datetime, timezone
+
+    try:
+        with open("/data/next-post.json", encoding="utf-8") as f:
+            at = json.load(f).get("at")
+    except (OSError, ValueError):
+        return
+    if not at:
+        return
+    left = (datetime.fromisoformat(at.replace("Z", "+00:00")) - datetime.now(timezone.utc)).total_seconds()
+    if not -6 * 3600 < left < 12 * 60:
+        return
+    fn = modal.Function.from_name(APP_NAME, "web")
+    fn.hydrate()
+    with urllib.request.urlopen(f"{fn.get_web_url()}/api/health", timeout=300) as r:
+        print(f"게시 시각이 다가와 스튜디오를 깨웠어요 ({r.status})")
+
+
 # ───────────── 견본 영상 한 편 (E2E 3단계를 운영과 같은 환경에서) ─────────────
 # 운영 서버와 같은 이미지·같은 렌더 코드·배포된 GPU 맛조수 목소리로 예시 레시피 영상 하나를 끝까지 만든다.
 # 운영 데이터 저장소(matlab-data)는 붙이지 않는다: 운영 DB·콘텐츠를 읽거나 바꾸지 않고, 임시 폴더에서만 만든다.

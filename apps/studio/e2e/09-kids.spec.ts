@@ -69,3 +69,48 @@ test('K2 영상 만들기: 열쇠가 없으면 안내, 있으면 확인창을 �
   await expect(card.getByRole('button', { name: '영상 만들기' })).toBeEnabled();
   await toggle(false);
 });
+
+test('K3 인스타그램 올리기: 연결 → 시험 → 켜기 → 보고 승인해 예약, 실제 게시는 하지 않는다', async ({ page }) => {
+  const calls = async () => (await (await page.request.get('/__e2e/meta-calls')).json()) as { published: number };
+  const run = path.join(process.env.E2E_DATA_DIR!, 'kids/runs/walnut-300');
+  fs.mkdirSync(run, { recursive: true });
+  fs.copyFileSync(path.join(fixtures, 'tiny.mp4'), path.join(run, 'kids_walnut.mp4'));
+  await ensureAccounts(page.request);
+  await login(page.request, RESEARCHER);
+  await page.request.post('/__e2e/instagram', { data: { on: true } });
+  const published = (await calls()).published;
+  page.on('dialog', (d) => void d.accept());
+  try {
+    await page.goto('/#/kids');
+    const setup = page.getByRole('region', { name: '인스타그램 올리기' });
+    if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT.replace('.png', '-ig1.png') });
+    await setup.getByRole('button', { name: '인스타그램 계정 연결' }).click();
+    await expect(page.getByText('인스타그램 연결 완료')).toBeVisible();
+    await page.goto('/#/kids');
+    await setup.getByRole('button', { name: '올리기 시험' }).click();
+    await expect(setup.getByText('올리기 직전까지 잘 됐어요.')).toBeVisible({ timeout: 15_000 });
+    if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT.replace('.png', '-ig2.png') });
+    await setup.getByRole('button', { name: '예약 게시 켜기' }).click();
+    await expect(setup.getByText(/준비가 끝났어요/)).toBeVisible();
+
+    await page.getByRole('region', { name: '똑같이 나누기' }).getByRole('button', { name: '인스타그램에 올리기' }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByLabel(/설명 글/)).toHaveValue(/AI로 만들었어요/);
+    const send = sheet.getByRole('button', { name: '승인하고 예약하기' });
+    await expect(send).toBeDisabled();
+    await sheet.getByLabel(/영상을 끝까지 봤고/).check();
+    await sheet.getByLabel(/재료·분량·순서가 맞아요/).check();
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT.replace('.png', '-ig3.png') });
+    await send.click();
+    await expect(setup.getByText('예약됨')).toBeVisible();
+    await expect(setup.getByText('예약됨')).toBeInViewport();
+    if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT.replace('.png', '-ig4.png') });
+    await setup.getByRole('button', { name: '예약 취소' }).click();
+    await expect(setup.getByText('취소', { exact: true })).toBeVisible();
+    expect((await calls()).published).toBe(published);
+  } finally {
+    await page.request.put('/api/auto/settings', { data: { autoPost: false } });
+    await page.request.post('/__e2e/instagram', { data: { on: false } });
+  }
+});

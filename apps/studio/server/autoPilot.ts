@@ -9,6 +9,8 @@ import { IG_COMMENT_SCOPES, IG_DAILY_LIMIT, Instagram, checkCaption, igConfig } 
 import { approvedRender, instagramText, keepAwake } from './pipeline.ts';
 import { HttpError, type Repo } from './repo.ts';
 import { PlanStore } from './planSlots.ts';
+import { KidPoster } from './kidPosts.ts';
+import { DATA_DIR } from './config.ts';
 
 /**
  * 자동 게시(예약) + 댓글 답장.
@@ -176,11 +178,16 @@ export class AutoPilot {
   /** 마지막으로 돈 결과 (화면에 보여 준다) */
   last: { posts: { at: string; message: string } | null; comments: { at: string; message: string } | null } = { posts: null, comments: null };
 
+  /** 아기 영상 올리기 (kidPosts.ts). 켜기·하루 최대·깨워 두기를 함께 쓴다 */
+  readonly kids: KidPoster;
+  private wakeFile = '';
+
   constructor(
     private repo: Repo,
     private ig: Instagram,
   ) {
     repo.db.exec(SCHEMA);
+    this.kids = new KidPoster(repo, ig);
   }
 
   private get db() {
@@ -346,7 +353,7 @@ export class AutoPilot {
   /** 24시간 안에 자동으로 올렸거나 올리는 중인 수 */
   postedLast24h(now = new Date()): number {
     const since = iso(now.getTime() - DAY);
-    return Number((this.db.prepare("SELECT COUNT(*) AS n FROM auto_posts WHERE status IN ('posted', 'posting') AND updated_at >= ?").get(since) as { n: number }).n);
+    return Number((this.db.prepare("SELECT COUNT(*) AS n FROM auto_posts WHERE status IN ('posted', 'posting') AND updated_at >= ?").get(since) as { n: number }).n) + this.kids.postedSince(since);
   }
 
   // ───────────── 주간 계획 칸 (plan_slots, 다른 작업이 만든다) ─────────────
@@ -441,7 +448,7 @@ export class AutoPilot {
   }
 
   /** 한도에 걸렸으면 이유 (우리 하루 최대 → 인스타그램 24시간 한도 순서로 본다) */
-  private async limitReason(now: Date): Promise<string | null> {
+  async limitReason(now: Date): Promise<string | null> {
     const s = this.settings();
     if (this.postedLast24h(now) >= s.dailyMax) return `자동 게시는 24시간에 ${s.dailyMax}건까지로 정해 두었어요. 시간이 지나면 이어서 올려요.`;
     try {
@@ -451,7 +458,7 @@ export class AutoPilot {
       if (e instanceof HttpError && e.status === 409) throw e; // 연결이 끊김
       // 한도를 읽지 못하면 스튜디오가 API로 올린 기록으로 센다 (공식 문서의 두 숫자 중 낮은 50건)
       const since = iso(now.getTime() - DAY);
-      const n = Number((this.db.prepare("SELECT COUNT(*) AS n FROM publications WHERE platform = 'instagram' AND note LIKE '인스타그램 API%' AND published_at >= ?").get(since) as { n: number }).n);
+      const n = Number((this.db.prepare("SELECT COUNT(*) AS n FROM publications WHERE platform = 'instagram' AND note LIKE '인스타그램 API%' AND published_at >= ?").get(since) as { n: number }).n) + this.kids.postedSince(since);
       if (n >= IG_DAILY_LIMIT) return `인스타그램 24시간 게시 한도(${IG_DAILY_LIMIT}건)에 닿았을 수 있어요. 한 시간 뒤 다시 확인해요.`;
     }
     return null;
@@ -600,23 +607,27 @@ export class AutoPilot {
     this.busy = true;
     try {
       const s = this.settings();
+      if (!s.autoPost) this.writeWakeFile(null);
       if (!s.autoPost && !s.commentReplies) return this.keepAwakeIfNeeded(false);
       const st = await this.ig.status().catch(() => null);
       if (!st?.connected) {
         const msg = st?.problem || '인스타그램이 연결되지 않아 쉬고 있어요.';
+        this.writeWakeFile(null);
         if (s.autoPost) this.last.posts = { at: iso(now), message: msg };
         if (s.commentReplies) this.last.comments = { at: iso(now), message: msg };
         return this.keepAwakeIfNeeded(false);
       }
       if (s.autoPost) {
         const message = await this.postDue(now).catch((e: Error) => `확인하지 못했어요: ${e.message}`);
-        this.last.posts = { at: iso(now), message };
+        const kid = await this.kids.postDue(now, (t) => this.limitReason(t)).catch((e: Error) => `아기 영상을 확인하지 못했어요: ${e.message}`);
+        this.last.posts = { at: iso(now), message: kid ?? message };
       }
       if (s.commentReplies && now.getTime() - this.lastCommentsRun >= commentEveryMs()) {
         this.lastCommentsRun = now.getTime();
         const message = await this.replyComments(now).catch((e: Error) => `댓글을 확인하지 못했어요: ${e.message}`);
         this.last.comments = { at: iso(now), message };
       }
+      if (s.autoPost) this.writeWakeFile(this.nextPostAt(now));
       this.keepAwakeIfNeeded(s.autoPost, now);
     } finally {
       this.busy = false;
@@ -625,7 +636,7 @@ export class AutoPilot {
 
   /**
    * 클라우드 서버는 한동안 요청이 없으면 잠든다. 30분 안에 올릴 예약이 있으면(또는 올리는 중이면) 스스로 깨워 둔다.
-   * 이미 잠든 서버는 스스로 깨지 못한다: 예약 30분 전에 누군가 스튜디오를 한 번 열어야 한다 (화면에 안내).
+   * 이미 잠든 서버는 스스로 깨지 못한다: 작은 예약 작업(deploy/modal/app.py wake_for_post)이 next-post.json을 보고 깨운다.
    */
   private keepAwakeIfNeeded(on: boolean, now = new Date()) {
     const origin = process.env.PUBLIC_URL?.replace(/\/$/, '');
@@ -633,7 +644,7 @@ export class AutoPilot {
       on &&
       process.env.KEEPALIVE === '1' &&
       Boolean(origin) &&
-      this.upcoming().some((p) => p.status === 'posting' || ms(p.at) <= now.getTime() + 30 * 60_000);
+      [...this.upcoming(), ...this.kids.open()].some((p) => p.status === 'posting' || ms(p.at) <= now.getTime() + 30 * 60_000);
     if (soon && !this.stopAwake) this.stopAwake = keepAwake(origin!);
     if (!soon && this.stopAwake) {
       this.stopAwake();
@@ -641,9 +652,31 @@ export class AutoPilot {
     }
   }
 
+  /** 아직 올리지 않은 것 중 가장 이른 시각 (예약·승인된 계획 칸·아기 영상) */
+  nextPostAt(now = new Date()): string | null {
+    const claimed = new Set((this.db.prepare('SELECT slot_id FROM auto_posts WHERE slot_id IS NOT NULL').all() as { slot_id: number }[]).map((r) => r.slot_id));
+    const times = [
+      ...[...this.upcoming(), ...this.kids.open()].filter((p) => p.status === 'scheduled').map((p) => Math.max(ms(p.at), ms(p.notBefore) || 0)),
+      ...this.slots(['approved']).filter((s) => !claimed.has(s.id)).map((s) => ms(s.at)),
+    ].filter((t) => t + graceMs() >= now.getTime());
+    return times.length ? iso(Math.min(...times)) : null;
+  }
+
+  /** 다음에 올릴 시각을 저장소에 적어 둔다: 서버가 잠든 동안 깨우는 작업이 이것만 읽는다 */
+  private writeWakeFile(at: string | null) {
+    const text = JSON.stringify({ at });
+    if (text === this.wakeFile) return;
+    try {
+      fs.writeFileSync(path.join(DATA_DIR, 'next-post.json'), text);
+      this.wakeFile = text;
+    } catch (e) {
+      console.warn('[자동 게시] 다음 게시 시각을 적지 못했어요:', (e as Error).message);
+    }
+  }
+
   start() {
     if (this.timer) return;
-    const n = this.recoverInterrupted();
+    const n = this.recoverInterrupted() + this.kids.recoverInterrupted();
     if (n) console.log(`  올리는 도중 멈춘 예약 게시 ${n}개를 '확인 필요'로 표시했어요.`);
     this.timer = setInterval(() => void this.tick().catch((e) => console.error('자동 게시 확인 오류:', (e as Error).message)), tickMs());
     this.timer.unref();

@@ -15,6 +15,11 @@ export interface FakeMetaState {
   /** 지금까지 게시된 미디어 id */
   publishedIds: string[];
   lastCaption: string;
+  /** 마지막으로 받은 AI 표시와, 받은 영상 앞부분이 규격(moov가 앞, elst 없음)에 맞는지 */
+  lastAiLabel: unknown;
+  videoOk: boolean;
+  /** true면 AI 표시 항목을 거절한다 */
+  rejectAiLabel: boolean;
   fetchedVideo: number;
   /** 24시간 게시 한도 응답 (quotaFail이면 오류를 돌려준다) */
   quota: { usage: number; total: number };
@@ -38,6 +43,9 @@ export function newFakeMetaState(): FakeMetaState {
     published: 0,
     publishedIds: [],
     lastCaption: '',
+    lastAiLabel: undefined,
+    videoOk: false,
+    rejectAiLabel: false,
     fetchedVideo: 0,
     quota: { usage: 0, total: 50 },
     quotaFail: false,
@@ -89,9 +97,13 @@ export function fakeMetaRouter(state: FakeMetaState, version = 'v26.0'): express
   m.post(`/${version}/${FAKE_IG_ID}/media`, async (req, res) => {
     if (!authed(req, res)) return;
     if (req.body.media_type !== 'REELS') return res.status(400).json({ error: { message: 'need REELS' } });
+    if (state.rejectAiLabel && 'is_ai_generated' in req.body) return res.status(400).json({ error: { message: '(#100) Invalid parameter is_ai_generated' } });
+    state.lastAiLabel = req.body.is_ai_generated;
     state.lastCaption = req.body.caption;
     const v = await fetch(req.body.video_url).catch(() => null);
     if (v?.ok) state.fetchedVideo++;
+    const bytes = v?.ok ? Buffer.from(await v.arrayBuffer()) : Buffer.alloc(0);
+    state.videoOk = bytes.includes('moov') && bytes.indexOf('moov') < bytes.indexOf('mdat') && !bytes.includes('elst');
     res.json({ id: `C-${state.published + 1}` });
   });
   m.get(`/${version}/${FAKE_IG_ID}/media`, (req, res) => {

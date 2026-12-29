@@ -10,6 +10,7 @@ import { StoryWriter } from './storyWriter.ts';
 import { ScriptReviser } from './scriptReviser.ts';
 import { mountPlanApi } from './planApi.ts';
 import { kidsConnected, mountKidApi, mountKidMedia } from './kidVideos.ts';
+import { mountKidPostApi } from './kidPosts.ts';
 import { kidMakeConfigured, mountKidMakeApi, type KidMaker } from './kidMake.ts';
 import { DATA_DIR } from './config.ts';
 import { FPS, type SceneTiming } from '@mat-lab/video/timeline';
@@ -17,7 +18,7 @@ import { musicFile, toJpeg } from '@mat-lab/video/audio';
 import { isMusicTrack } from '@mat-lab/video/music';
 import type { IgCheck } from '@mat-lab/recipe-core';
 import { AUDIO_DIR, approvedRender, cancelRender, candidateVoiceJob, exportPackage, generateVoice, instagramText, keepAwake, previewTimeline, removeProject, startCandidateVoices, startRender } from './pipeline.ts';
-import { Instagram, activeIgJob, checkCaption, getIgJob, resolvePublicLink } from './instagram.ts';
+import { Instagram, activeIgJob, checkCaption, getIgJob, igConfig, resolvePublicLink } from './instagram.ts';
 import { AutoPilot, autoRoutes } from './autoPilot.ts';
 import { MAX_FILES, RecipeReader, type UploadFile } from './recipeReader.ts';
 import { DEFAULT_MODEL, aiConfigured, monthSpentUsd, monthlyBudgetUsd, recentCostByPurpose } from './claudeUsage.ts';
@@ -224,8 +225,8 @@ export function createApp(repo: Repo, deps: AppDeps = { startRender }) {
 
   // 살아 있는지 확인 (로그인 없이). 클라우드에서 제작 중 서버가 잠들지 않게 스스로 부를 때도 쓴다.
   app.get('/api/health', (_req, res) => {
-    // public: 공개 주소(PUBLIC_URL)를 알고 있는지, ai: 레시피 읽기 열쇠가 있는지, kids: 아기 영상 저장소가 붙어 있는지, kidsMake: 만들기 열쇠가 있는지 (배포 확인용, 비밀값 자체는 내보내지 않음)
-    res.json({ ok: true, public: Boolean(process.env.PUBLIC_URL), ai: aiConfigured(), kids: kidsConnected(), kidsMake: kidMakeConfigured() });
+    // public: 공개 주소(PUBLIC_URL)를 알고 있는지, ai: 레시피 읽기 열쇠가 있는지, kids: 아기 영상 저장소가 붙어 있는지, kidsMake: 만들기 열쇠가 있는지, instagram: 앱 정보 없음(off)·계정 연결 전(ready)·연결됨(connected) (배포 확인용, 비밀값 자체는 내보내지 않음)
+    res.json({ ok: true, public: Boolean(process.env.PUBLIC_URL), ai: aiConfigured(), kids: kidsConnected(), kidsMake: kidMakeConfigured(), instagram: ig.connectedAccount() ? 'connected' : igConfig() ? 'ready' : 'off' });
   });
 
   // Meta가 게시할 영상을 내려받는 임시 주소 (추측할 수 없는 열쇠, 2시간 뒤·게시 후 만료). 로그인 없이 열린다.
@@ -1194,10 +1195,12 @@ export function createApp(repo: Repo, deps: AppDeps = { startRender }) {
   // ── 자동 게시(예약)·댓글 답장 (autoPilot.ts). 기본은 꺼짐, 켜기·규칙은 연구자 계정만 ──
   const autoPilot = deps.autoPilot ?? new AutoPilot(repo, ig);
   app.locals.autoPilot = autoPilot;
-  api.use('/auto', autoRoutes(autoPilot, ig, (res) => auth.researcherCount() === 0 || (res.locals.user as User | undefined)?.role === 'researcher'));
+  const canControl = (res: Response) => auth.researcherCount() === 0 || (res.locals.user as User | undefined)?.role === 'researcher';
+  api.use('/auto', autoRoutes(autoPilot, ig, canControl));
   // ── 주간 계획·승인 대기열·쉬운 말 수정 요청 (planApi.ts) ──
   mountKidApi(api);
   mountKidMakeApi(api, deps.kidMaker);
+  mountKidPostApi(api, { poster: autoPilot.kids, ig, autoPost: () => autoPilot.settings().autoPost, limit: (now) => autoPilot.limitReason(now), canApprove: canControl });
   const plan = mountPlanApi(api, { repo, reviser: deps.scriptReviser ?? new ScriptReviser(repo.db), startRender: deps.startRender, detachChangedMedia, expertAnswers: (pid) => answerTexts(repo.getExpertNotes(pid)) });
 
   app.use('/api', api);

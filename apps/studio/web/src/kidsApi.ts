@@ -2,6 +2,9 @@ import { request } from './api.ts';
 import type { KidLine, KidOverview, KidRun, KidStory } from '../../server/kidVideos.ts';
 import type { KidJob, KidMakeMode, KidMakeStatus } from '../../server/kidMake.ts';
 
+import type { KidPost, KidPostOverview } from '../../server/kidPosts.ts';
+
+export type { KidPost, KidPostOverview };
 export type { KidJob, KidMakeMode, KidMakeStatus };
 export type { KidLine, KidOverview, KidRun, KidStory };
 
@@ -10,6 +13,13 @@ export const kidsApi = {
   makeStatus: () => request<KidMakeStatus>('GET', '/kids/make'),
   make: (story: string, mode: KidMakeMode) => request<KidJob>('POST', '/kids/make', { story, mode, confirm: true }),
   cancel: (id: number) => request<{ ok: true }>('POST', '/kids/make/cancel', { id }),
+  posts: () => request<KidPostOverview>('GET', '/kids/posts'),
+  postDraft: (run: string, file: string) => request<{ caption: string }>('GET', `/kids/posts/draft?${new URLSearchParams({ run, file })}`),
+  /** at이 없으면 지금 올린다. 화면에서 두 가지를 확인하고 누른 뒤에만 부른다 */
+  post: (p: { run: string; file: string; caption: string; at?: string; again: boolean }) => request<KidPost>('POST', '/kids/posts', { ...p, watched: true, recipeOk: true, confirm: true }),
+  cancelPost: (id: number) => request<KidPost>('DELETE', `/kids/posts/${id}`),
+  retryPost: (id: number) => request<KidPost>('POST', `/kids/posts/${id}/retry`),
+  rehearse: (run: string, file: string) => request<{ ok: true }>('POST', '/kids/rehearse', { run, file, confirm: true }),
 };
 
 export const SPEAKER: Record<'girl' | 'boy', string> = { girl: '동생', boy: '오빠' };
@@ -46,4 +56,33 @@ const STATE: Record<KidJob['state'], string> = {
 export function jobText(job: KidJob, titles: Record<string, string>): string {
   const what = job.stories.map((s) => titles[s] ?? s).join(', ') || '아기 영상';
   return `${what}${job.framesOnly ? ' 첫 그림' : ''}: ${STATE[job.state]}`;
+}
+
+export const KID_POST_STATUS: Record<KidPost['status'], string> = { scheduled: '예약됨', posting: '올리는 중', posted: '올림', failed: '실패', canceled: '취소' };
+
+/** 자동 업로드 준비 네 단계 */
+export function readySteps(p: KidPostOverview): { key: 'app' | 'account' | 'rehearsal' | 'auto'; label: string; detail: string; done: boolean }[] {
+  const { instagram: ig, rehearsal } = p;
+  return [
+    { key: 'app', label: '인스타그램 앱 정보', done: ig.configured, detail: ig.configured ? '서버에 들어 있어요.' : '서버에 아직 없어요. 관리자 설정이 필요해요.' },
+    { key: 'account', label: '인스타그램 계정 연결', done: ig.connected, detail: ig.connected ? `@${ig.username}` : ig.problem || '공개로 된 프로페셔널 계정으로 로그인하고 콘텐츠 게시를 허용해요.' },
+    {
+      key: 'rehearsal',
+      label: '올리기 시험',
+      done: ig.connected && Boolean(rehearsal?.ok),
+      detail: p.rehearsing ? '영상을 보내서 확인하고 있어요. 1~3분 걸려요.' : rehearsal ? (rehearsal.ok ? '올리기 직전까지 잘 됐어요.' : rehearsal.message) : '영상을 보내 보고, 게시하지 않고 멈춰요.',
+    },
+    { key: 'auto', label: '예약 게시 켜기', done: p.autoPost, detail: p.autoPost ? '켜져 있어요.' : '켜야 예약한 시각에 올라가요.' },
+  ];
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+/** 예약 기본값: 아직 예약이 없는 가장 가까운 날 저녁 6시 (하루에 하나) */
+export function nextSlot(posts: Pick<KidPost, 'at' | 'status'>[], now = new Date()): string {
+  const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const taken = new Set(posts.filter((p) => p.status === 'scheduled' || p.status === 'posting' || p.status === 'posted').map((p) => day(new Date(p.at))));
+  const d = new Date(now);
+  d.setHours(18, 0, 0, 0);
+  while (d.getTime() < now.getTime() + 15 * 60_000 || taken.has(day(d))) d.setDate(d.getDate() + 1);
+  return `${day(d)}T18:00`;
 }

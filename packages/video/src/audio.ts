@@ -273,3 +273,12 @@ export async function mixClipSound(input: string, clips: string[], output: strin
     path.resolve(output),
   ]);
 }
+
+/**
+ * 인스타그램에 보낼 영상으로 다시 담는다 (화질·소리는 그대로, 다시 인코딩하지 않음).
+ * 릴스 규격: 정보(moov)가 파일 맨 앞, edit list 없음.
+ * https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media (Reel Specifications)
+ */
+export async function reelFile(input: string, output: string): Promise<void> {
+  await ff(['-hide_banner', '-y', '-i', path.resolve(input), '-map', '0:v:0', '-map', '0:a:0?', '-c', 'copy', '-use_editlist', '0', '-movflags', '+faststart+negative_cts_offsets', path.resolve(output)]);
+}

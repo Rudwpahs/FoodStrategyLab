@@ -7,7 +7,7 @@ import { HttpError } from './repo.ts';
 
 /**
  * 아기 영상 (#/kids): 자동 제작(tools/kid-lab/produce.py)이 만든 영상·첫 그림을 스튜디오에서 본다.
- * 이 파일은 읽기만 한다 (만들기 버튼은 kidMake.ts). 승인·내보내기·게시 흐름에는 넣지 않는다.
+ * 이 파일은 읽기만 한다 (만들기 버튼은 kidMake.ts, 승인·인스타그램 올리기는 kidPosts.ts).
  * 클라우드에서는 제작 저장소(kidlab-outputs)를 읽기 전용으로 붙인 폴더를 본다 (deploy/modal/app.py의 KIDS_DIR).
  */
 const kidsDir = () => path.resolve(process.env.KIDS_DIR ?? path.join(DATA_DIR, 'kids'));
@@ -126,6 +126,20 @@ export async function kidOverview(): Promise<KidOverview> {
   // 최근에 만든 이야기부터, 아직 안 만든 이야기는 뒤로
   stories.sort((a, b) => (b.runs[0]?.madeAt ?? '').localeCompare(a.runs[0]?.madeAt ?? '') || a.id.localeCompare(b.id));
   return { connected: names !== null, stories };
+}
+
+/** 이야기 파일 원본 (레시피 포함). 이름이 이상하거나 없으면 null */
+export async function kidStoryFile(id: string): Promise<Record<string, unknown> | null> {
+  return /^[a-z0-9_]+$/.test(id) ? readJson(path.join(STORIES_DIR, `${id}.json`)) : null;
+}
+
+/** 완성 영상 하나의 실제 파일과 이야기 이름 */
+export async function kidVideoFile(run: string, file: string): Promise<{ path: string; story: string }> {
+  const full = path.join(kidsDir(), 'runs', run, file);
+  if (!RUN_ID.test(run) || !VIDEO.test(file) || !existsSync(full)) throw new HttpError(404, '영상 파일을 찾을 수 없어요. 새로고침해 주세요.');
+  const r = await readRun(run);
+  if (!r) throw new HttpError(404, '영상 파일을 찾을 수 없어요. 새로고침해 주세요.');
+  return { path: full, story: r.story };
 }
 
 /** 완성 영상과 첫 그림만 보낸다 (제작 중간 파일·판정 기록은 열 수 없다). 로그인 확인(authGuard) 뒤에 붙인다 */

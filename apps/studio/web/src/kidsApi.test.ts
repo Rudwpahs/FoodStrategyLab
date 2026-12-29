@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jobText, makeChoices, splitRuns, type KidJob, type KidRun } from './kidsApi.ts';
+import { nextSlot, jobText, makeChoices, splitRuns, type KidJob, type KidRun } from './kidsApi.ts';
 
 const run = (id: string, done: boolean): KidRun => ({ id, madeAt: '', videos: done ? [{ url: id, silent: false }] : [], frames: [], seconds: null, costUsd: null, warnings: [] });
 
@@ -25,5 +25,15 @@ describe('만들기', () => {
     const job: KidJob = { id: 1, stories: ['jeon'], framesOnly: true, startedAt: '', state: 'making' };
     expect(jobText(job, { jeon: '전 지킴이 오빠' })).toBe('전 지킴이 오빠 첫 그림: 만들고 있어요');
     expect(jobText({ ...job, stories: [], framesOnly: false, state: 'no-credit' }, {})).toMatch(/^아기 영상: 무료 크레딧이 모자라/);
+  });
+});
+
+describe('인스타그램 예약 기본값', () => {
+  it('아직 비어 있는 가장 가까운 날 저녁 6시를 고른다', () => {
+    const now = new Date(2027, 0, 1, 13, 0);
+    const at = (d: number) => new Date(2027, 0, d, 18, 0).toISOString();
+    expect(nextSlot([], now)).toBe('2027-01-01T18:00');
+    expect(nextSlot([{ at: at(1), status: 'scheduled' }, { at: at(2), status: 'canceled' }], now)).toBe('2027-01-02T18:00');
+    expect(nextSlot([], new Date(2027, 0, 1, 17, 50))).toBe('2027-01-02T18:00');
   });
 });

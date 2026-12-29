@@ -635,3 +635,8 @@ body.sheet-open { overflow: hidden; }
   .kid-main { justify-content: center; }
   .kid-older .kid-run { width: calc(50% - 8px); }
 }
+.kid-ready { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.kid-ready li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.kid-ready li > span:nth-child(2) { flex: 1 1 200px; min-width: 0; display: grid; }
+.kid-ready .mark { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--paper-sunk); }
+.kid-ready .done .mark { background: var(--soy); color: #fff; }

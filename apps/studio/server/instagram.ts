@@ -121,7 +121,8 @@ export function revokePublicLink(token: string) {
 
 // ───────────── 게시 작업 상태 ─────────────
 
-export type IgJobStatus = 'uploading' | 'processing' | 'publishing' | 'published' | 'failed';
+/** rehearsed: 게시 직전까지 해 보고 멈춘 시험 */
+export type IgJobStatus = 'uploading' | 'processing' | 'publishing' | 'published' | 'rehearsed' | 'failed';
 export interface IgJob {
   id: string;
   projectId: number;
@@ -138,7 +139,7 @@ export interface IgJob {
 
 const jobs = new Map<string, IgJob>();
 export const getIgJob = (id: string) => jobs.get(id) ?? null;
-export const activeIgJob = (projectId: number) => [...jobs.values()].find((j) => j.projectId === projectId && !['published', 'failed'].includes(j.status)) ?? null;
+export const activeIgJob = (projectId: number) => [...jobs.values()].find((j) => j.projectId === projectId && !['published', 'rehearsed', 'failed'].includes(j.status)) ?? null;
 
 /** 인스타그램 설명 글 한도 (2,200자, 해시태그 30개 — 5개 넘으면 화면 점검에서 경고만 한다) */
 export function checkCaption(caption: string): string | null {
@@ -315,6 +316,10 @@ export class Instagram {
     trial?: boolean;
     /** 있으면 릴스 대신 이 이미지들(JPEG, 2~10장)을 캐러셀로 올린다 (레시피 카드) */
     imageFiles?: string[];
+    /** true면 AI 정보 라벨 없이는 올리지 않는다 (진짜 사람처럼 보이는 AI 영상). IG_AI_LABEL=0도 따르지 않는다 */
+    requireAiLabel?: boolean;
+    /** true면 인스타그램이 영상을 다 처리한 것까지만 확인하고 게시하지 않는다. 끝나면 onPublished('')를 부른다 */
+    rehearsal?: boolean;
     caption: string;
     publicOrigin: string;
     beforePublish: () => void;
@@ -344,7 +349,7 @@ export class Instagram {
     const coverLink = !input.imageFiles && input.coverFile && fs.existsSync(input.coverFile) ? issuePublicLink(input.coverFile) : '';
     const imageLinks = (input.imageFiles ?? []).map((f) => issuePublicLink(f));
     // AI 정보 라벨 (맛조수는 AI 캐릭터, 음성은 AI 합성). 끄려면 IG_AI_LABEL=0
-    const aiLabel = process.env.IG_AI_LABEL !== '0';
+    const aiLabel = input.requireAiLabel || process.env.IG_AI_LABEL !== '0';
     const auth = { authorization: `Bearer ${a.token}`, 'content-type': 'application/json' };
     const api = (p: string) => `${cfg.graph}/${cfg.version}/${p}`;
     const pollMs = Number(process.env.IG_POLL_MS) || 30_000;
@@ -392,6 +397,7 @@ export class Instagram {
           }
           // AI 라벨 항목을 이 계정·버전에서 받지 않으면 라벨 없이 한 번만 다시 보낸다 (체험용 설정은 빼지 않는다: 팔로워에게 잘못 공개되지 않게)
           if (!aiLabel || !(e instanceof HttpError) || e.status === 409 || !/is_ai_generated|param/i.test(e.message)) throw e;
+          if (input.requireAiLabel) throw new Error(`인스타그램이 'AI 정보' 표시를 받지 않아서 올리지 않았어요. (${e.message})`);
           created = await create(container);
           job.note = 'AI 정보 라벨은 API로 붙지 않았어요. 인스타그램 앱에서 게시물의 "AI 정보" 라벨을 켜 주세요.';
         }
@@ -406,6 +412,11 @@ export class Instagram {
           if (code === 'ERROR' || code === 'EXPIRED') throw new Error(`인스타그램이 영상을 처리하지 못했어요 (${code}${st.status ? `: ${String(st.status)}` : ''}).`);
         }
         if (code !== 'FINISHED') throw new Error('인스타그램 처리가 오래 걸려요. 몇 분 뒤 인스타그램 앱에서 올라갔는지 확인하고, 안 올라갔으면 다시 시도해 주세요.');
+        if (input.rehearsal) {
+          set('rehearsed', '올리기 직전까지 잘 됐어요');
+          input.onPublished('');
+          return;
+        }
         // 처리를 기다리는 동안 대본이 바뀌었거나 승인이 풀렸으면 올리지 않는다
         input.beforePublish();
         set('publishing', '게시하는 중');
