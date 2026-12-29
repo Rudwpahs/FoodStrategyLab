@@ -12,6 +12,10 @@ on:
         description: '최근 몇 줄'
         required: false
         default: '200'
+      keys:
+        description: '만들기 열쇠 확인도 하기 (true/false, 크레딧을 조금 쓴다)'
+        required: false
+        default: 'false'
 
 jobs:
   logs:
@@ -27,14 +31,18 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -q modal==1.6.3
+      - name: 이번 달 무료 크레딧
+        run: python3 tools/kid-lab/budget_check.py --videos 0 --reserve 0 || true
       - name: 실행 중인 컨테이너
         run: modal container list || true
       - name: 시스템 기록 (컨테이너 시작·종료·메모리)
         run: modal app logs matlab-studio --source system --tail "${LINES:-200}" --timestamps --show-function-id 2>&1 | cut -c1-300 || true
       - name: 아기 영상 만들기 열쇠 (맞다/아니다만 찍음)
+        if: inputs.keys == 'true'
         run: |
           modal run tools/kid-lab/check_key.py 2>&1 | grep -E '^\[|^  .*: |Error' || true
       - name: 열쇠를 다른 곳에 넣었는지 (GitHub 비밀값에 있는지, Modal 비밀값 묶음 이름과 만든 때)
+        if: inputs.keys == 'true'
         env:
           IN_GITHUB: ${{ secrets.KIDS_GITHUB_TOKEN != '' }}
         run: |
