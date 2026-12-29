@@ -426,23 +426,26 @@ def web() -> None:
     scaledown_window=2,
     timeout=330,
 )
-def wake_for_post() -> None:
+def wake_for_post(check: bool = False) -> str:
+    """check: 예약이 없어도 스튜디오를 여는 데까지 해 본다 (modal-logs.yml의 확인용. 아무것도 올리지 않는다)."""
     from datetime import datetime, timezone
 
     try:
         with open("/data/next-post.json", encoding="utf-8") as f:
             at = json.load(f).get("at")
     except (OSError, ValueError):
-        return
-    if not at:
-        return
-    left = (datetime.fromisoformat(at.replace("Z", "+00:00")) - datetime.now(timezone.utc)).total_seconds()
-    if not -6 * 3600 < left < 12 * 60:
-        return
+        at = None
+    if not at and not check:
+        return "예약 없음"
+    left = 0 if not at else (datetime.fromisoformat(at.replace("Z", "+00:00")) - datetime.now(timezone.utc)).total_seconds()
+    if not check and not -6 * 3600 < left < 12 * 60:
+        return "아직 아님"
     fn = modal.Function.from_name(APP_NAME, "web")
     fn.hydrate()
     with urllib.request.urlopen(f"{fn.get_web_url()}/api/health", timeout=300) as r:
-        print(f"게시 시각이 다가와 스튜디오를 깨웠어요 ({r.status})")
+        message = f"스튜디오를 깨웠어요 ({r.status}, 다음 게시 {at or '없음'})"
+    print(message)
+    return message
 
 
 # ───────────── 견본 영상 한 편 (E2E 3단계를 운영과 같은 환경에서) ─────────────

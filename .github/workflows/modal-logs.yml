@@ -16,6 +16,10 @@ on:
         description: '만들기 열쇠 확인도 하기 (true/false, 크레딧을 조금 쓴다)'
         required: false
         default: 'false'
+      wake:
+        description: '예약 게시 때 서버를 깨우는 작업을 한 번 해 보기 (true/false, 올리지는 않음)'
+        required: false
+        default: 'false'
 
 jobs:
   logs:
@@ -33,6 +37,10 @@ jobs:
       - run: pip install -q modal==1.6.3
       - name: 이번 달 무료 크레딧
         run: python3 tools/kid-lab/budget_check.py --videos 0 --reserve 0 || true
+      - name: 예약 게시 때 서버 깨우기 확인 (올리지는 않음)
+        if: inputs.wake == 'true'
+        run: |
+          python3 -c "import modal; f = modal.Function.from_name('matlab-studio', 'wake_for_post'); print('평소:', f.remote()); print('깨우기:', f.remote(check=True))"
       - name: 실행 중인 컨테이너
         run: modal container list || true
       - name: 시스템 기록 (컨테이너 시작·종료·메모리)
