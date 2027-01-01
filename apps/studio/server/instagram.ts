@@ -57,13 +57,29 @@ export interface IgConfig {
   authorize: string;
 }
 
-/** 환경 변수의 Meta 앱 정보. 없으면 인스타그램 자동 게시는 '설정 전' */
+/** 복사할 때 딸려 온 공백·줄바꿈·따옴표·보이지 않는 글자를 지운다 */
+const cleanKey = (v: string | undefined) => (v ?? '').replace(/[\s\u200B-\u200D\u2060\uFEFF"'`]/g, '');
+const appKeys = () => ({ appId: cleanKey(process.env.INSTAGRAM_APP_ID), appSecret: cleanKey(process.env.INSTAGRAM_APP_SECRET) });
+
+/**
+ * 앱 정보가 들어 있는데 모양이 틀렸는지. 앱 번호는 숫자만이다.
+ * 숫자가 아닌 번호로 로그인 창을 열면 인스타그램이 "페이지를 사용할 수 없습니다"만 보여 줘서 이유를 알 수 없다 (2027-01-01 확인).
+ */
+export function igAppProblem(): { code: 'swapped' | 'bad-app-id'; message: string } | null {
+  const { appId, appSecret } = appKeys();
+  if (!appId || !appSecret || /^\d+$/.test(appId)) return null;
+  if (/^\d+$/.test(appSecret)) return { code: 'swapped', message: '인스타그램 앱 ID와 앱 비밀값이 서로 바뀌어 들어 있어요. 두 칸을 바꿔 넣고 다시 배포해 주세요.' };
+  return { code: 'bad-app-id', message: '인스타그램 앱 ID가 잘못 들어 있어요. 앱 ID는 숫자로만 되어 있어요. Meta 화면의 Instagram App ID를 다시 넣고 배포해 주세요.' };
+}
+
+/** 환경 변수의 Meta 앱 정보. 없거나 모양이 틀리면 인스타그램 자동 게시는 '설정 전' */
 export function igConfig(): IgConfig | null {
   const e = process.env;
-  if (!e.INSTAGRAM_APP_ID || !e.INSTAGRAM_APP_SECRET) return null;
+  const { appId, appSecret } = appKeys();
+  if (!appId || !appSecret || igAppProblem()) return null;
   return {
-    appId: e.INSTAGRAM_APP_ID,
-    appSecret: e.INSTAGRAM_APP_SECRET,
+    appId,
+    appSecret,
     version: e.INSTAGRAM_API_VERSION || 'v26.0',
     graph: (e.INSTAGRAM_GRAPH_URL || 'https://graph.instagram.com').replace(/\/$/, ''),
     oauth: (e.INSTAGRAM_OAUTH_URL || 'https://api.instagram.com').replace(/\/$/, ''),
@@ -206,7 +222,7 @@ export class Instagram {
 
   private cfg(): IgConfig {
     const c = igConfig();
-    if (!c) throw new HttpError(409, '인스타그램 앱 정보가 아직 설정되지 않았어요. docs/INSTAGRAM_SETUP.md를 보세요.');
+    if (!c) throw new HttpError(409, igAppProblem()?.message ?? '인스타그램 앱 정보가 아직 설정되지 않았어요. docs/INSTAGRAM_SETUP.md를 보세요.');
     return c;
   }
 
@@ -237,7 +253,7 @@ export class Instagram {
   async status(): Promise<IgStatus> {
     const configured = igConfig() !== null;
     let a = this.account();
-    let problem = '';
+    let problem = igAppProblem()?.message ?? '';
     if (a && Date.parse(a.expiresAt) < Date.now()) {
       problem = '연결 기간(60일)이 지났어요. 다시 연결해 주세요.';
       a = null;

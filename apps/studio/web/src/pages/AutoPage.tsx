@@ -85,7 +85,7 @@ export const AutoPage: React.FC = () => {
           두 기능 모두 처음에는 꺼져 있어요. 켜면 스튜디오가 <b>실제 인스타그램 계정</b>에서 직접 움직여요. 켜기 전에 아래 <b>먼저 시험</b>으로 무엇이 일어날지 확인해 보세요.
         </div>
         {!ig.configured ? (
-          <div className="issue info">인스타그램 앱 정보가 서버에 아직 없어요 (관리자 설정 전). 켜 두어도 아무것도 올라가지 않아요.</div>
+          <div className="issue info">{ig.problem || '인스타그램 앱 정보가 서버에 아직 없어요 (관리자 설정 전).'} 켜 두어도 아무것도 올라가지 않아요.</div>
         ) : ig.connected ? (
           <div className="row small">
             <span className="badge approved">{account} 연결됨</span>

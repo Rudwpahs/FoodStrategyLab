@@ -9,7 +9,7 @@ import { SAMPLE_RECIPES } from '@mat-lab/recipe-core';
 import { createApp } from './app.ts';
 import { Auth } from './auth.ts';
 import { openDb } from './db.ts';
-import { Instagram, checkCaption, openToken, sealToken, igConfig } from './instagram.ts';
+import { Instagram, checkCaption, openToken, sealToken, igAppProblem, igConfig } from './instagram.ts';
 import { Repo } from './repo.ts';
 
 /**
@@ -158,6 +158,30 @@ describe('인스타그램 토큰 보관', () => {
     expect(sealed).not.toContain(LONG_TOKEN);
     expect(openToken(cfg, sealed)).toBe(LONG_TOKEN);
     expect(openToken({ ...cfg, appSecret: 'other' }, sealed)).toBeNull();
+  });
+
+  it('앱 정보에 딸려 온 공백·줄바꿈은 지우고, 숫자가 아닌 앱 ID는 이유를 알려 준다', async () => {
+    const { INSTAGRAM_APP_ID: id, INSTAGRAM_APP_SECRET: secret } = process.env;
+    try {
+      process.env.INSTAGRAM_APP_ID = ` ${id}\n`;
+      process.env.INSTAGRAM_APP_SECRET = `"${secret}"\u200B\n`;
+      expect(igAppProblem()).toBeNull();
+      expect(igConfig()).toMatchObject({ appId: id, appSecret: secret });
+
+      process.env.INSTAGRAM_APP_ID = 'my-studio-app';
+      expect(igConfig()).toBeNull();
+      expect((await call('GET', '/health')).json.instagram).toBe('bad-app-id');
+      expect((await call('GET', '/instagram')).json).toMatchObject({ configured: false, problem: expect.stringContaining('숫자로만') });
+      const connect = await call('POST', '/instagram/connect');
+      expect(connect.status).toBe(409);
+      expect(connect.text).toContain('숫자로만');
+
+      process.env.INSTAGRAM_APP_ID = '0123456789abcdef0123456789abcdef';
+      process.env.INSTAGRAM_APP_SECRET = '990602627938098';
+      expect(igAppProblem()?.code).toBe('swapped');
+    } finally {
+      Object.assign(process.env, { INSTAGRAM_APP_ID: id, INSTAGRAM_APP_SECRET: secret });
+    }
   });
 
   it('설명 글 한도(2,200자·해시태그 30개)를 지킨다', () => {

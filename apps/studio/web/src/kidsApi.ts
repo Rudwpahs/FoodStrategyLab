@@ -64,8 +64,8 @@ export const KID_POST_STATUS: Record<KidPost['status'], string> = { scheduled: '
 export function readySteps(p: KidPostOverview): { key: 'app' | 'account' | 'rehearsal' | 'auto'; label: string; detail: string; done: boolean }[] {
   const { instagram: ig, rehearsal } = p;
   return [
-    { key: 'app', label: '인스타그램 앱 정보', done: ig.configured, detail: ig.configured ? '서버에 들어 있어요.' : '서버에 아직 없어요. 관리자 설정이 필요해요.' },
-    { key: 'account', label: '인스타그램 계정 연결', done: ig.connected, detail: ig.connected ? `@${ig.username}` : ig.problem || '공개로 된 프로페셔널 계정으로 로그인하고 콘텐츠 게시를 허용해요.' },
+    { key: 'app', label: '인스타그램 앱 정보', done: ig.configured, detail: ig.configured ? '서버에 들어 있어요.' : ig.problem || '서버에 아직 없어요. 관리자 설정이 필요해요.' },
+    { key: 'account', label: '인스타그램 계정 연결', done: ig.connected, detail: ig.connected ? `@${ig.username}` : (ig.configured && ig.problem) || '공개로 된 프로페셔널 계정으로 로그인하고 콘텐츠 게시를 허용해요.' },
     {
       key: 'rehearsal',
       label: '올리기 시험',

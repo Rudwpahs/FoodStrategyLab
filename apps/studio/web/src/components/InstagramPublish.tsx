@@ -73,7 +73,7 @@ export const InstagramPublish: React.FC<{ renderId: number | null; approved: boo
     return (
       <div className="issue info stack" style={{ gap: 8 }}>
         <div>
-          인스타그램 자동 게시는 아직 준비 전이에요. 지금은 인스타그램 앱에서 올린 뒤 아래에 게시물 주소를 기록해 주세요.
+          {st.problem || '인스타그램 자동 게시는 아직 준비 전이에요.'} 지금은 인스타그램 앱에서 올린 뒤 아래에 게시물 주소를 기록해 주세요.
         </div>
         <details className="small">
           <summary>관리자용: 자동 게시 설정에 필요한 주소</summary>

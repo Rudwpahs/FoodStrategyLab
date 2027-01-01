@@ -124,7 +124,7 @@ const port = Number(process.env.PORT ?? 5199);
 // ── 가짜 Meta (자동 게시·댓글 답장 시나리오 08에서만 켠다. 다른 시나리오는 '인스타그램 설정 전' 그대로) ──
 const meta = newFakeMetaState();
 const IG_ENV = {
-  INSTAGRAM_APP_ID: 'e2e-app',
+  INSTAGRAM_APP_ID: '990000000000001',
   INSTAGRAM_APP_SECRET: 'e2e-app-secret-not-real',
   INSTAGRAM_GRAPH_URL: `http://127.0.0.1:${port}/__e2e/meta`,
   INSTAGRAM_OAUTH_URL: `http://127.0.0.1:${port}/__e2e/meta`,
