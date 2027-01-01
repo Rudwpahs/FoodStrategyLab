@@ -188,7 +188,7 @@ class Judge:
         content = [{"type": "text", "text": "Reference sheet: the girl, then the boy."},
                    self._b64(self.refs[0], 480), self._b64(self.refs[1], 480)]
         if food is not None:
-            content += [{"type": "text", "text": "Real photo of the food. The food in the candidate must be recognizable as this dish (not pizza, not an omelet):"},
+            content += [{"type": "text", "text": "Real photo of the food. The food in the candidate must be recognizable as this same food (not a lookalike such as pizza, omelet, pecans or peanuts):"},
                         self._b64(food, 480)]
         for gi, imgs in enumerate(groups):
             content.append({"type": "text", "text": f"Candidate {gi} ({len(imgs)} frame(s), in time order):"})
