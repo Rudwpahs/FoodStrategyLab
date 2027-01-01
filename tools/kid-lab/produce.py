@@ -180,13 +180,16 @@ class Judge:
         return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                             "data": base64.b64encode(buf.getvalue()).decode()}}
 
-    def pick(self, label: str, task: str, groups: list[list]) -> dict:
+    def pick(self, label: str, task: str, groups: list[list], food=None) -> dict:
         fallback = {"best": 0, "ok": True, "scores": [], "problems": "judge unavailable (picked candidate 0)"}
         if not self.client:
             self.notes.append({"label": label, **fallback})
             return fallback
         content = [{"type": "text", "text": "Reference sheet: the girl, then the boy."},
                    self._b64(self.refs[0], 480), self._b64(self.refs[1], 480)]
+        if food is not None:
+            content += [{"type": "text", "text": "Real photo of the food. The food in the candidate must be recognizable as this dish (not pizza, not an omelet):"},
+                        self._b64(food, 480)]
         for gi, imgs in enumerate(groups):
             content.append({"type": "text", "text": f"Candidate {gi} ({len(imgs)} frame(s), in time order):"})
             content += [self._b64(im) for im in imgs]
@@ -247,6 +250,9 @@ def keyframes(run_id: str, sid: str) -> dict:
     judge = Judge()
     refs = judge.refs
 
+    # 음식 견본 사진(cast/, 출처는 cast/SOURCES.md): 모델이 잘 모르는 음식은 "food": true 장면에 함께 보여 준다
+    food = Image.open(f"/cast/{st['food_ref']}").convert("RGB") if st.get("food_ref") else None
+
     def gen(prompt, imgs, seed):
         kw = {"image": imgs} if imgs else {}
         return pipe(prompt=prompt, **kw, height=VH, width=VW, guidance_scale=1.0, num_inference_steps=4,
@@ -254,19 +260,22 @@ def keyframes(run_id: str, sid: str) -> dict:
 
     for i in todo:
         b = st["beats"][i]
+        dish = [food] if food is not None and b.get("food") else []
+        look = (" The food looks exactly like the food in the last reference image: same color, surface and "
+                "thinness, without its plate.") if dish else ""
         cands = []
         for rnd in range(KF_ROUNDS):  # 그림은 싸므로 불합격이면 한 판 더 (L40S 몇 초)
             for k in range(2):
                 if b.get("no_kids"):  # 불·끓는 물 장면: 아이 없이 (아이 기준 그림도 넣지 않음)
-                    c = gen(f"{b['scene']} No children anywhere in the shot. Close-up, 50mm lens. {REALISM}", None,
+                    c = gen(f"{b['scene']}{look} No children anywhere in the shot. Close-up, 50mm lens. {REALISM}", dish or None,
                             1000 + i * 10 + rnd * 2 + k)
                 else:
-                    c = gen(f"{WHO} {b['scene']} Medium shot, 50mm lens. {REALISM}", refs, 1000 + i * 10 + rnd * 2 + k)
+                    c = gen(f"{WHO} {b['scene']}{look} Medium shot, 50mm lens. {REALISM}", refs + dish, 1000 + i * 10 + rnd * 2 + k)
                 c.save(rd / f"kf{i}_c{len(cands)}.png")
                 cands.append(c)
             task = b["scene"] + (" This shot must contain no children at all; skip the reference-sheet checks."
                                  if b.get("no_kids") else "")
-            v = judge.pick(f"keyframe{i}", task, [[c] for c in cands])
+            v = judge.pick(f"keyframe{i}", task, [[c] for c in cands], dish[0] if dish else None)
             if v["ok"] or not judge.client:
                 break
         cands[v["best"]].save(rd / f"kf{i}.png")
