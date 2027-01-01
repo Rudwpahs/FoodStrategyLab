@@ -72,7 +72,8 @@
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; a metal tray full of glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves and two lobes, each piece clearly a walnut half, not peanuts, not cashews, not beans) sits in the middle, with one small empty white plate in front of each child; the girl sits up very straight with one hand raised proudly like a volunteer; the boy looks at her with a trusting smile. Both faces are free of food, crumbs and stains, mouths empty and clearly visible, nothing in front of their mouths. ",
+      "food": "food_candied_walnut.jpg",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; a metal tray full of glossy golden candied walnut halves (short, round, chunky walnut halves, about as wide as they are long, butterfly-shaped with two fat lobes and deep curly brain-like folds, exactly like the walnuts in the food reference image) sits in the middle, with one small empty white plate in front of each child; the girl sits up very straight with one hand raised proudly like a volunteer; the boy looks at her with a trusting smile. Both faces are free of food, crumbs and stains, mouths empty and clearly visible, nothing in front of their mouths. ",
       "motion": "The girl raises her hand higher and talks with a proud, bossy face; a split second later the boy nods happily and claps once. Slow gentle push-in.",
       "speaker": "girl",
       "line": "내가 똑같이 나눌게!",
@@ -107,7 +108,8 @@
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight. On the left side of the table, in front of the girl, stands a small white plate with a tall heap of glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves, not pecans, not peanuts); on the right side, in front of the boy, is a small white plate with only one single walnut half. The girl looks at the camera with a very serious, wise teacher face and holds up one index finger pointing straight up at shoulder height, away from her hat; the boy stares at her with his eyebrows up. Both faces are free of food, crumbs and stains, mouths empty and clearly visible, nothing in front of their mouths. ",
+      "food": "food_candied_walnut.jpg",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight. On the left side of the table, in front of the girl, stands a small white plate with a tall heap of glossy golden candied walnut halves (short, round, chunky walnut halves, about as wide as they are long, butterfly-shaped with two fat lobes and deep curly brain-like folds, exactly like the walnuts in the food reference image); on the right side, in front of the boy, is a small white plate with only one single walnut half. The girl looks at the camera with a very serious, wise teacher face and holds up one index finger pointing straight up at shoulder height, away from her hat; the boy stares at her with his eyebrows up. Both faces are free of food, crumbs and stains, mouths empty and clearly visible, nothing in front of their mouths. ",
       "motion": "The girl wags her raised index finger and explains with a dead-serious wise face; the boy slowly turns to the camera with a blank, speechless look. Static camera.",
       "speaker": "girl",
       "line": "오빠는 크니까 하나면 돼!",
@@ -119,7 +121,8 @@
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the boy sulks with his arms crossed and his lower lip pushed out, body turned a little away; the girl pushes her small white plate with a tall heap of glossy golden candied walnut halves (big wrinkled walnut kernels with deep brain-like grooves and two lobes, each piece clearly a walnut half, not peanuts, not cashews, not beans) across the table toward him with both hands, looking worried and sweet. Both faces are free of food, crumbs and stains, mouths empty and clearly visible, nothing in front of their mouths. ",
+      "food": "food_candied_walnut.jpg",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight; the boy sulks with his arms crossed and his lower lip pushed out, body turned a little away; the girl pushes her small white plate with a tall heap of glossy golden candied walnut halves (short, round, chunky walnut halves, about as wide as they are long, butterfly-shaped with two fat lobes and deep curly brain-like folds, exactly like the walnuts in the food reference image) across the table toward him with both hands, looking worried and sweet. Both faces are free of food, crumbs and stains, mouths empty and clearly visible, nothing in front of their mouths. ",
       "motion": "The girl slides her full plate across to her brother while talking with a worried sweet face; a split second later the boy peeks at the plate from the corner of his eye and starts to smile. Static camera.",
       "speaker": "girl",
       "line": "삐졌어? 내 거 다 줄게.",

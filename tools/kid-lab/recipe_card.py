@@ -27,7 +27,21 @@ def _wrap(d, text, f, maxw):
     return out
 
 
+FOOT = VH - 46  # 연구소 이름 가운데 높이
+
+
 def draw_card(rec: dict, path, font_dir="/fonts", photo=None, accent=(196, 58, 40)) -> None:
+    """재료·순서가 길면 줄 사이를 조금씩 좁혀, 아래 설명 상자가 연구소 이름과 겹치지 않게 한다."""
+    for tight in range(0, 11):
+        im, bottom = _draw(rec, font_dir, photo, accent, tight)
+        if bottom <= FOOT - 30:
+            break
+    else:
+        print(f"레시피 카드가 길어 아래가 겹칠 수 있음: {rec['dishName']}")
+    im.save(path)
+
+
+def _draw(rec: dict, font_dir, photo, accent, tight: int):
     def font(w, s):
         return ImageFont.truetype(f"{font_dir}/Pretendard-{w}.otf", s)
 
@@ -73,10 +87,10 @@ def draw_card(rec: dict, path, font_dir="/fonts", photo=None, accent=(196, 58, 4
         d.text((76, y), ing["name"], font=nf, fill=INK)
         aw = d.textlength(ing["amount"], font=af)
         x0 = 76 + d.textlength(ing["name"], font=nf) + 16
-        for x in range(int(x0), int(VW - 76 - aw - 14), 12):  # 점선 이음
+        for x in range(int(x0), int(VW - 76 - aw - 14) if ing["amount"] else 0, 12):  # 점선 이음 (분량이 없으면 안 그림)
             d.ellipse([x, y + 21, x + 3, y + 24], fill=(205, 190, 170))
         d.text((VW - 76, y), ing["amount"], font=af, fill=INK, anchor="ra")
-        y += 42
+        y += 42 - tight
     y += 12
 
     y = header("순서", y)
@@ -87,7 +101,7 @@ def draw_card(rec: dict, path, font_dir="/fonts", photo=None, accent=(196, 58, 4
         for ln in _wrap(d, s, sf, VW - 176):
             d.text((112, y + 3), ln, font=sf, fill=INK)
             y += 35
-        y += 8
+        y += max(2, 8 - tight)
     y += 8
 
     tip = (rec.get("tips") or [""])[0]
@@ -105,8 +119,8 @@ def draw_card(rec: dict, path, font_dir="/fonts", photo=None, accent=(196, 58, 4
         d.text((VW / 2, yy + 14), ln, font=pf, fill=(92, 78, 66), anchor="mm")
         yy += 30
 
-    d.text((VW / 2, VH - 46), "이희재의 맛 연구소", font=font("Bold", 28), fill=(150, 120, 90), anchor="mm")
-    im.save(path)
+    d.text((VW / 2, FOOT), "이희재의 맛 연구소", font=font("Bold", 28), fill=(150, 120, 90), anchor="mm")
+    return im, y + box_h
 
 
 if __name__ == "__main__":
