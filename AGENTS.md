@@ -19,14 +19,14 @@
 | `deploy/modal/` | 기본 배포: Modal 클라우드(`app.py` 웹+GPU 목소리, `voice_proxy.py`), `.github/workflows/modal-deploy.yml`, 안내 `docs/MODAL_SETUP.md` |
 | `deploy/oracle/install.sh` | 대안: 오라클(Ubuntu) 한 번에 설치 |
 | `docs/brand` | 브랜드 색·로고·보고서 받는 방식. 보고서나 정리 페이지를 만들 때 따른다 |
-| `tools/kid-lab` | 아기 영상 자동 제작(`produce.py`, GitHub 작업 `kid-produce.yml`), 이야기 `stories/*.json`. 완성본은 스튜디오 [아기 영상] 화면(`#/kids`)에 보이고, 거기서 만들기도 시작한다. 작업 제목·단계 이름은 `kidMake.ts`가 읽으니 함께 바꾼다 |
+| `tools/kid-lab` | 아기 영상 자동 제작(`produce.py`, 다시 만들기 규칙 `take_plan.py`, GitHub 작업 `kid-produce.yml`), 이야기 `stories/*.json`. 완성본은 스튜디오 [아기 영상] 화면(`#/kids`)에 보이고, 거기서 만들기도 시작한다. 작업 제목·단계 이름은 `kidMake.ts`가 읽으니 함께 바꾼다 |
 | `tools/content-lab`, `tools/setup` | 파일럿 렌더·검증 도구, 서버 목소리 자동 준비 |
 
 ## 명령
 
 ```
 npm ci            # 설치 (Node 22.13 이상)
-npm test          # Vitest 전체 (현재 897개 통과, 화면 로직 테스트는 apps/studio/web/src/*.test.ts)
+npm test          # Vitest 전체 (현재 898개 통과, 화면 로직 테스트는 apps/studio/web/src/*.test.ts)
 npm run typecheck # tsc (tools 포함)
 npm run dev       # 개발 서버 http://localhost:5178
 npm run start     # 화면 묶음을 만든 뒤 빠른 실행 모드

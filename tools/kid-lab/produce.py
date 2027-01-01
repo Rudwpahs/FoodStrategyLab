@@ -3,8 +3,9 @@
 순서 (docs/research/content-strategy/kid-video-final-report-2026-12.md 4장 '권장 제작 순서'를 그대로 굳힘):
   1) 첫 그림: FLUX.2 klein 4B + 두 아이 캐릭터 시트(tools/kid-lab/cast) → 후보 2장 중 자동 심사로 고름
      손동작 비트에 끝 그림 편집이 있으면 후보 3장 → 심사 통과한 것만 씀 (실패하면 끝 그림 없이)
-  2) 영상: Wan 2.2 I2V A14B + 4단계 고속 LoRA. 끝 그림 있으면 D(고속+끝 그림), 없으면 A. 비트마다 2판 → 자동 심사
-     둘 다 불합격이면 한 번만 다시 (실행당 다시 만들기 상한). 'continue' 비트는 고른 판의 마지막 장면에서 이어 감
+  2) 영상: Wan 2.2 I2V A14B + 4단계 고속 LoRA. 끝 그림 있으면 D(고속+끝 그림), 없으면 A. 모든 비트의 첫 판을 이어서 만들고
+     심사는 그동안 옆에서 한다. 다시 만들 비트와 횟수·돈 상한은 take_plan.py가 정한다.
+     'continue' 비트는 고른 판의 마지막 장면에서 이어 감
   3) 목소리: VoxCPM2, 고정 기준 녹음(동생 B·오빠 B)으로 줄마다 3판 → 받아쓰기로 대사와 가장 맞는 판
   4) 립싱크: LatentSync 1.6(+ MediaPipe 얼굴 찾기), 말하는 아이 쪽 절반만. 동기 점수가 나아질 때만 씀
   5) 합성: 32fps, 줄마다 소리 크기 맞춤, 배경음 더킹, -14 LUFS(고정 이득+리미터), 원본 레시피 카드 10초, AI 표시
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -54,7 +56,7 @@ FPS_SRC, FPS_OUT = 16, 32
 CARD_S = 10  # 이야기 파일의 card_sec이 있으면 그 값
 DEFAULT_SETTING = "hanok courtyard, winter daylight"
 KF_ROUNDS = 3  # 첫 그림 후보를 2장씩 최대 몇 번 만들지
-MAX_RETRY_ROUNDS = 2  # 테이크 상한 = takes × (1 + 이 값). 테이크는 하나씩 만들어 합격하면 바로 멈춘다 (기본 1판 + 불합격 때 2판까지)
+JUDGE_FRAMES = 6  # 영상 심사에 보여 줄 장면 수 (4장이면 사이에 지나간 동작을 못 보고 '안 했다'고 떨어뜨림)
 
 # 얼굴: 사용자가 고른 시안 B "장난꾸러기" (2026-12-26, cast_faces.py). cast/*_front.png와 같은 얼굴·옷이어야 한다
 GIRL_LOCK = ("a 3-year-old Korean toddler girl with a plump, lightly tanned country-child face, light freckles across a snub "
@@ -85,6 +87,7 @@ gen_image = (
     .env({"HF_HUB_ENABLE_HF_TRANSFER": "1", "HF_HOME": f"{MODELS}/hf"})
     .add_local_dir(HERE / "cast", "/cast")
     .add_local_dir(HERE / "stories", "/stories")
+    .add_local_file(HERE / "take_plan.py", "/kidlib/take_plan.py")
 )
 voice_image = (
     modal.Image.debian_slim(python_version="3.12")
@@ -155,6 +158,9 @@ class Judge:
     """후보 그림·영상 장면을 Claude에게 보여 주고 가장 나은 것을 고른다. 열쇠가 없거나 실패하면 0번을 고르고 기록한다."""
 
     def __init__(self):
+        import threading
+
+        self.lock = threading.Lock()  # 영상 심사는 여러 개가 동시에 돈다
         self.usd = 0.0
         self.calls = 0
         self.notes: list[dict] = []
@@ -197,18 +203,13 @@ class Judge:
             "These are AI-generated frames for a short vertical video about two fictional Korean children "
             "(the girl and the boy in the reference sheet). What the candidate must show: " + task + "\n"
             "Check each candidate strictly: the right child does the action; both children look like the reference "
-            "(same faces, same hats and clothes, hats keep their size); every object named is present and does not "
+            "(same faces, same hats and clothes, hats keep their size; light freckles are part of both faces and never a defect); every object named is present and does not "
             "vanish, multiply, melt or change shape; hands and fingers look natural; no extra people, limbs or "
             "floating objects (an adult's hands and forearms are fine only when the task mentions them); nothing scary or unsafe. Score each candidate 0-10. A candidate is usable only if it "
             "has no clear defect a viewer would notice. Reply with JSON only: "
             '{"scores": [..], "best": <index>, "ok": <true if the best one is usable>, "problems": "<short note>"}')})
         def ask(model):
-            r = self.client.messages.create(model=model, max_tokens=2000, messages=[{"role": "user", "content": content}])
-            self.calls += 1
-            price = PRICES[model]
-            self.usd += (r.usage.input_tokens * price[0] + r.usage.output_tokens * price[1]) / 1e6
-            text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
-            o = json.loads(text[text.find("{"): text.rfind("}") + 1])
+            o = self._ask(model, content)
             o["best"] = int(o.get("best", 0))
             if not 0 <= o["best"] < len(groups):
                 o["best"] = 0
@@ -230,6 +231,63 @@ class Judge:
         except Exception as e:  # noqa: BLE001 — 심사가 안 돼도 제작은 계속 (기록만)
             out = {**fallback, "problems": f"judge error: {str(e)[:200]}"}
         self.notes.append({"label": label, **out})
+        print("judge", label, json.dumps(out, ensure_ascii=False))
+        return out
+
+    def _ask(self, model: str, content: list) -> dict:
+        r = self.client.messages.create(model=model, max_tokens=2000, messages=[{"role": "user", "content": content}])
+        price = PRICES[model]
+        with self.lock:
+            self.calls += 1
+            self.usd += (r.usage.input_tokens * price[0] + r.usage.output_tokens * price[1]) / 1e6
+        text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+        return json.loads(text[text.find("{"): text.rfind("}") + 1])
+
+    def review(self, label: str, task: str, frames: list, food=None, no_kids: bool = False) -> dict:
+        """영상 조각 하나를 혼자 심사한다 (take_plan.py의 흠 이름으로 답한다). 연기·구도만 아쉬우면 한 번 더 보고,
+        둘 중 하나라도 괜찮다고 하면 합격: 같은 조각의 점수가 5→8로 뒤집힌 적이 있다 (2027-01-01)."""
+        from take_plan import clean_verdict, needs_second_look
+
+        content = []
+        if not no_kids:
+            content += [{"type": "text", "text": "Reference sheet: the girl, then the boy."},
+                        self._b64(self.refs[0], 480), self._b64(self.refs[1], 480)]
+        if food is not None:
+            content += [{"type": "text", "text": "Real photo of the food in the story:"}, self._b64(food, 480)]
+        content.append({"type": "text", "text": f"The clip ({len(frames)} frames in time order, evenly spaced):"})
+        content += [self._b64(im) for im in frames]
+        content.append({"type": "text", "text": (
+            "These are frames of one AI-generated 3-5 second clip for a vertical phone video"
+            + ("." if no_kids else " about two fictional Korean children (the girl and the boy in the reference sheet).")
+            + " What the clip should show: " + task + "\n"
+            "List the defects an ordinary viewer would notice while watching it once on a phone at normal speed. Put "
+            "smaller things in \"problems\" only. Use these names:\n"
+            "mouth: a child's mouth or teeth look broken or smeared, or food or a hand covers the speaking child's mouth\n"
+            "face: a child stops looking like the reference (light freckles are part of both faces and never a defect)\n"
+            "mark: a stain, red smear or sauce on a face\n"
+            "food: the food stops looking like the real food (a lookalike such as pizza, pecans or peanuts counts)\n"
+            "object: something vanishes, multiplies, melts or turns into something else\n"
+            "hands: malformed or extra fingers, hands or arms\n"
+            "extra: extra people or floating things (an adult's hands are fine only when the description mentions them)\n"
+            "unsafe: anything scary or dangerous for the children\n"
+            "action: the main action is missing or done by the wrong child. Frames are only samples, so small moves such "
+            "as a nod, a blink, talking or a glance may fall between them: do not list those\n"
+            "camera: the camera moves so much that a child who should stay is cut off\n"
+            "hat: a hat clearly changes size or shape\n"
+            "Always list mouth, face, mark, food and unsafe when present, even if small. "
+            'Reply with JSON only: {"defects": [<names>], "score": <0-10>, "problems": "<short note>"}')})
+        out = {"ok": True, "defects": [], "score": 0.0, "problems": "judge unavailable"}
+        if self.client:
+            try:
+                out = {**clean_verdict(self._ask(JUDGE_MODEL, content)), "looks": 1}
+                if needs_second_look(out):
+                    again = clean_verdict(self._ask(JUDGE_MODEL, content))
+                    # 두 번째에 눈에 띄는 흠을 찾으면 그쪽을, 괜찮다고 하면 합격을 따른다
+                    out = {**(again if again["ok"] or not needs_second_look(again) else out), "looks": 2}
+            except Exception as e:  # noqa: BLE001 — 심사가 안 돼도 제작은 계속 (기록만)
+                out = {**out, "problems": f"judge error: {str(e)[:200]}"}
+        with self.lock:
+            self.notes.append({"label": label, **out})
         print("judge", label, json.dumps(out, ensure_ascii=False))
         return out
 
@@ -321,61 +379,114 @@ def videos(jobs: list[list[str]], takes: int = 1) -> dict:
 
 
 def _video_story(pipe, run_id: str, sid: str, takes: int, load_share: float) -> dict:
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+
     import imageio.v3 as iio
     import torch
     from diffusers.utils import export_to_video
     from PIL import Image
 
+    sys.path.insert(0, "/kidlib")
+    from take_plan import Plan, kind
+
     rd, st, t0 = _rd(run_id), _story(sid), time.time()
     beats = st["beats"]
     judge = Judge()
-    max_takes = takes * (1 + MAX_RETRY_ROUNDS)  # 한 장면에 만들 수 있는 최대 테이크 (H100 비용 상한)
-    extra_takes = 0
-    last = None
-    picks = []
-    for i, b in enumerate(beats):
-        out_path = rd / f"beat{i}.mp4"
-        if out_path.exists():
-            last = Image.fromarray(iio.imread(out_path)[-1]).convert("RGB")
-            continue
-        start = (last if b["start"] == "continue" else Image.open(rd / f"kf{i}.png").convert("RGB")).resize((VW, VH))
-        end = Image.open(rd / f"end{i}.png").convert("RGB").resize((VW, VH)) if (rd / f"end{i}.png").exists() else None
-        frames = b["sec"] * FPS_SRC + 1
-        cast = "No children in the shot" if b.get("no_kids") else f"{GIRL_LOCK}; {BOY_LOCK}"
+    todo = [i for i in range(len(beats)) if not (rd / f"beat{i}.mp4").exists()]
+    plan = Plan(todo, {i for i in todo if beats[i]["start"] == "continue"}, takes)
+    shots: dict[tuple[int, int], list] = {}  # 조각마다 심사에 쓸 장면 몇 장만 (맨 뒤가 마지막 장면). 통째로 들면 조각당 0.5GB
+    embeds: dict[int, object] = {}
+    take_secs: list[int] = []
+
+    def task(i: int) -> str:
+        b = beats[i]
         # 입 맞추기는 아래 얼굴을 다시 그리므로 음식·손이 입을 가리면 깨진다 (2026-12-26 호두정과 "와사삭")
         clear = (f" The {b['speaker']}'s mouth stays fully visible the whole time, facing the camera; no food, hand or "
                  "object ever covers it.") if b.get("lipsync") else ""
-        prompt = f"{cast}. {b['motion']}{clear} Photorealistic, {st.get('setting', DEFAULT_SETTING)}."
-        results = []
-        while True:  # 한 테이크씩 만들고 바로 심사: 합격이면 멈춤 (두 번째 테이크는 필요할 때만)
-            for k in [len(results)]:
-                seed = 21 + i * 101 + k * 7
-                t = time.time()
-                kw = {"last_image": end} if end is not None else {}
-                fr = pipe(image=start, prompt=prompt, negative_prompt=NEGATIVE, height=VH, width=VW, num_frames=frames,
-                          num_inference_steps=4, guidance_scale=1.0, guidance_scale_2=1.0,
-                          generator=torch.Generator("cuda").manual_seed(seed), **kw).frames[0]
-                name = f"beat{i}_t{k}.mp4"
-                export_to_video(fr, str(rd / name), fps=FPS_SRC)
-                results.append((name, fr))
-                print(f"{name} {time.time() - t:.0f}s ({'D' if end is not None else 'A'})")
-                outputs.commit()
-            n = len(results[0][1])
-            sample = [0, n // 3, 2 * n // 3, n - 1]
-            v = judge.pick(f"beat{i}", b["motion"] + clear + (" Skip the reference-sheet checks." if b.get("no_kids") else ""), [[_to_img(fr[j]) for j in sample] for _, fr in results])
-            if v["ok"] or len(results) >= max_takes or not judge.client:
-                break
-        extra_takes += len(results) - 1
-        name, fr = results[v["best"]]
-        out_path.write_bytes((rd / name).read_bytes())
-        last = _to_img(fr[-1])
-        picks.append({"beat": i, "take": name, "ok": v["ok"], "takes": len(results), "mode": "D" if end is not None else "A",
-                      "problems": v.get("problems", "")})
+        return b["motion"] + clear
+
+    def prompt_kw(i: int) -> dict:
+        """글은 장면마다 한 번만 읽힌다: 다시 만들 때 글 모델을 GPU에 또 올리지 않는다. 안 되면 글을 그대로 넘긴다."""
+        b = beats[i]
+        cast = "No children in the shot" if b.get("no_kids") else f"{GIRL_LOCK}; {BOY_LOCK}"
+        prompt = f"{cast}. {task(i)} Photorealistic, {st.get('setting', DEFAULT_SETTING)}."
+        if i not in embeds:
+            try:
+                with torch.no_grad():
+                    embeds[i] = pipe.encode_prompt(prompt, do_classifier_free_guidance=False, max_sequence_length=512)[0]
+            except Exception as e:  # noqa: BLE001
+                print("encode_prompt error", str(e)[:200])
+                embeds[i] = None
+        return {"prompt_embeds": embeds[i]} if embeds[i] is not None else {"prompt": prompt, "negative_prompt": NEGATIVE}
+
+    def last_of(i: int):
+        if i in plan.made:
+            return shots[(i, plan.best(i))][-1]
+        return Image.fromarray(iio.imread(rd / f"beat{i}.mp4")[-1]).convert("RGB")
+
+    def sample(fr) -> list:
+        return [_to_img(fr[round(j * (len(fr) - 1) / (JUDGE_FRAMES - 1))]).convert("RGB") for j in range(JUDGE_FRAMES)]
+
+    def make(i: int, k: int) -> list:
+        b = beats[i]
+        path = rd / f"beat{i}_t{k}.mp4"
+        if path.exists():  # 중간에 멈춘 실행을 이어 갈 때: 이미 만든 조각은 다시 만들지 않는다
+            return sample(iio.imread(path))
+        start = (last_of(i - 1) if b["start"] == "continue" else Image.open(rd / f"kf{i}.png").convert("RGB")).resize((VW, VH))
+        end = Image.open(rd / f"end{i}.png").convert("RGB").resize((VW, VH)) if (rd / f"end{i}.png").exists() else None
+        t = time.time()
+        fr = pipe(image=start, height=VH, width=VW, num_frames=b["sec"] * FPS_SRC + 1,
+                  num_inference_steps=4, guidance_scale=1.0, guidance_scale_2=1.0,
+                  generator=torch.Generator("cuda").manual_seed(21 + i * 101 + k * 7),
+                  **prompt_kw(i), **({"last_image": end} if end is not None else {})).frames[0]
+        sec = time.time() - t
+        take_secs.append(round(sec))
+        plan.cost(k, sec * GPU_PER_S["H100"])
+        export_to_video(fr, str(path), fps=FPS_SRC)
+        print(f"{path.name} {sec:.0f}s ({'D' if end is not None else 'A'})")
         outputs.commit()
+        return sample(fr)
+
+    def review(i: int, k: int) -> dict:
+        b = beats[i]
+        food = Image.open(f"/cast/{b['food']}").convert("RGB") if b.get("food") else None
+        return judge.review(f"beat{i}_t{k}", task(i), shots[(i, k)], food, bool(b.get("no_kids")))
+
+    jobs: dict = {}
+    saved: set[int] = set()
+    with ThreadPoolExecutor(4) as pool:
+        while True:
+            for f in [f for f in jobs if f.done()]:
+                i, k = jobs.pop(f)
+                plan.judged(i, k, f.result())
+            for i in todo:
+                if i not in saved and plan.made[i] and plan.final(i):
+                    (rd / f"beat{i}.mp4").write_bytes((rd / f"beat{i}_t{plan.best(i)}.mp4").read_bytes())
+                    saved.add(i)
+                    outputs.commit()
+            i = plan.next()
+            if i is not None:
+                k = plan.started(i)
+                shots[(i, k)] = make(i, k)
+                jobs[pool.submit(review, i, k)] = (i, k)
+            elif jobs:
+                wait(jobs, return_when=FIRST_COMPLETED)
+            else:
+                break
+    picks = []
+    for i in todo:
+        k = plan.best(i)
+        v = plan.verdicts[i][k]
+        picks.append({"beat": i, "take": f"beat{i}_t{k}.mp4", "ok": v["ok"], "takes": plan.made[i], "defects": v["defects"],
+                      "fix": "" if v["ok"] else kind(v),
+                      "mode": "D" if (rd / f"end{i}.png").exists() else "A", "problems": v["problems"]})
     (rd / "judge_videos.json").write_text(json.dumps({"notes": judge.notes, "picks": picks, "usd": judge.usd},
                                                      ensure_ascii=False))
-    _log(rd, "videos", "H100", t0 - load_share, {"judge_usd": round(judge.usd, 4), "extra_takes": extra_takes,
-                                                  "load_share_s": round(load_share)})
+    _log(rd, "videos", "H100", t0 - load_share, {
+        "judge_usd": round(judge.usd, 4), "extra_takes": sum(plan.made.values()) - len(todo),
+        "retake_usd": round(plan.spent, 3), "load_share_s": round(load_share),
+        # 2027-01-01 호두정과는 같은 일에 두 배 느린 컴퓨터가 걸렸다. 무엇이 다른지 알 수 있게 적어 둔다
+        "device": torch.cuda.get_device_name(0), "take_secs": take_secs})
     outputs.commit()
     return {"picks": picks}
 
@@ -937,7 +1048,8 @@ def compose(run_id: str, sid: str, variant: str = "talk") -> dict:
     jv = json.loads((rd / "judge_videos.json").read_text()) if (rd / "judge_videos.json").exists() else {}
     for p in jv.get("picks", []):
         if not p["ok"]:
-            warn.append(f"{p['beat'] + 1}번 장면: 합격한 판 없음, 가장 나은 판을 씀 ({p['problems']})")
+            tip = ", 다시 뽑기보다 장면 글이나 첫 그림을 고칠 것" if p.get("fix") == "script" else ""
+            warn.append(f"{p['beat'] + 1}번 장면: 합격한 판 없음, 가장 나은 판을 씀{tip} ({p['problems']})")
     for k, v in lip.items():
         if not v.get("used"):
             warn.append(f"{int(k) + 1}번 장면 립싱크 안 씀 ({v.get('error') or '동기 점수가 나아지지 않음'})")
