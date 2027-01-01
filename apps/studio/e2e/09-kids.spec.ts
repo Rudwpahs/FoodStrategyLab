@@ -95,7 +95,7 @@ test('K3 인스타그램 올리기: 연결 → 시험 → 켜기 → 보고 승�
 
     await page.getByRole('region', { name: '똑같이 나누기' }).getByRole('button', { name: '인스타그램에 올리기' }).click();
     const sheet = page.getByRole('dialog');
-    await expect(sheet.getByLabel(/설명 글/)).toHaveValue(/AI로 만들었어요/);
+    await expect(sheet.getByLabel(/설명 글/)).toHaveValue(/AI로 만든 가상 인물이에요/);
     const send = sheet.getByRole('button', { name: '승인하고 예약하기' });
     await expect(send).toBeDisabled();
     await sheet.getByLabel(/영상을 끝까지 봤고/).check();

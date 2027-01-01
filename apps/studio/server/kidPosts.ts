@@ -98,7 +98,7 @@ const toPost = (r: Row): KidPost => ({
 });
 
 /** 이 문장이 설명 글에 있어야 올릴 수 있다 (AI라는 말만 있으면 고쳐 써도 된다) */
-export const AI_NOTICE = '이 영상의 아이들과 목소리, 장면은 AI로 만들었어요. 실제 인물이 아니에요.';
+export const AI_NOTICE = '※ 아이들은 AI로 만든 가상 인물이에요.';
 
 /** 설명 글 초안: 재료·분량·순서는 이야기 파일의 원본 레시피 그대로 */
 export function kidCaption(title: string, recipe: RecipeInput): string {
@@ -115,7 +115,7 @@ export function kidCaption(title: string, recipe: RecipeInput): string {
     '',
     AI_NOTICE,
     '',
-    `#${tag} #레시피 #집밥 #AI영상`,
+    `#${tag} #레시피 #집밥 #남매`,
   ].join('\n');
 }
 
