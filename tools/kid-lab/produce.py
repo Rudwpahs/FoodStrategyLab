@@ -250,9 +250,6 @@ def keyframes(run_id: str, sid: str) -> dict:
     judge = Judge()
     refs = judge.refs
 
-    # 음식 견본 사진(cast/, 출처는 cast/SOURCES.md): 모델이 잘 모르는 음식은 "food": true 장면에 함께 보여 준다
-    food = Image.open(f"/cast/{st['food_ref']}").convert("RGB") if st.get("food_ref") else None
-
     def gen(prompt, imgs, seed):
         kw = {"image": imgs} if imgs else {}
         return pipe(prompt=prompt, **kw, height=VH, width=VW, guidance_scale=1.0, num_inference_steps=4,
@@ -260,9 +257,10 @@ def keyframes(run_id: str, sid: str) -> dict:
 
     for i in todo:
         b = st["beats"][i]
-        dish = [food] if food is not None and b.get("food") else []
-        look = (" The food looks exactly like the food in the last reference image: same color, surface and "
-                "thinness, without its plate.") if dish else ""
+        # 음식 견본 사진(cast/, 출처는 cast/SOURCES.md): 모델이 잘 모르는 음식은 장면의 "food"에 파일 이름을 적어 함께 보여 준다
+        dish = [Image.open(f"/cast/{b['food']}").convert("RGB")] if b.get("food") else []
+        look = (" The food looks exactly like the food in the last reference image: same color, surface, "
+                "shape and thinness, without its plate or background.") if dish else ""
         cands = []
         for rnd in range(KF_ROUNDS):  # 그림은 싸므로 불합격이면 한 판 더 (L40S 몇 초)
             for k in range(2):

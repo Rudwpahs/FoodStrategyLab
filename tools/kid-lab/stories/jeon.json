@@ -49,20 +49,20 @@
       "lipsync": true,
       "sticker": "전 지킴이",
       "sfx": "pop",
-      "food": true
+      "food": "food_kimchijeon.jpg"
     },
     {
       "sec": 3,
       "start": "keyframe",
       "no_kids": true,
-      "scene": "Close-up of a wide black frying pan on a portable electric induction cooktop on a wooden counter in a cozy traditional Korean hanok kitchen, warm window daylight. One thin, flat, deep red-orange Korean kimchi pancake (kimchijeon) with a rough surface of shredded kimchi, browned spots and ragged crispy edges fills almost the whole pan and sizzles in plenty of shimmering hot oil, small bubbles all around its edge; an adult's hand in a cream sleeve presses the edge of the pancake with a flat metal spatula. Only the adult's hand and forearm are visible. Warm light glints on the bubbling oil and the red pancake, the brightest spot in the frame.",
+      "scene": "Close-up of a wide black frying pan on a flat black glass induction cooktop, its surface plain and dark under the pan, on a wooden counter in a cozy traditional Korean hanok kitchen, warm window daylight. One thin, flat, deep red-orange Korean kimchi pancake (kimchijeon) with a rough surface of shredded kimchi, browned spots and ragged crispy edges fills almost the whole pan and sizzles in plenty of shimmering hot oil, small bubbles all around its edge; an adult's hand in a cream sleeve presses the edge of the pancake with a flat metal spatula. Only the adult's hand and forearm are visible. Warm light glints on the bubbling oil and the red pancake, the brightest spot in the frame.",
       "motion": "The adult's hand gently presses the edge of the red kimchi pancake down with the flat spatula while the oil sizzles and bubbles all around it; the hand lifts away out of frame, and the oil keeps bubbling and a thin wisp of steam keeps rising after it. Slow steady push-in.",
       "speaker": "girl",
       "line": "오빠, 저기 봐! 또 부친다!",
       "lipsync": false,
       "sticker": "지글지글",
       "sfx": "whoosh",
-      "food": true
+      "food": "food_kimchijeon.jpg"
     },
     {
       "sec": 3,
@@ -89,7 +89,7 @@
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight. On the right, the boy sulks with his arms crossed and lower lip pushed out, body turned a little away. On the left, the girl looks at the camera with a sorry, sweet smile and holds out a half-moon piece toward him with both hands at chest height: half of a thin, flat, deep red-orange Korean kimchi pancake (kimchijeon) with a rough surface of shredded kimchi, browned spots and ragged crispy edges, cut straight across the middle and as thin as a crepe. The girl's face is free of food, crumbs and stains, mouth empty and clearly visible, nothing in front of it.",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight. On the right, the boy sulks with his arms crossed and lower lip pushed out, body turned a little away. On the left, the girl looks at the camera with a sorry, sweet smile and holds out a half-moon piece toward him with both hands at chest height: half of a thin, flat, deep red-orange Korean kimchi pancake (kimchijeon) with a rough surface of shredded kimchi, browned spots and ragged crispy edges, a semicircle with one long straight cut edge on top and one curved ragged edge below, thin and a little floppy. The girl's face is free of food, crumbs and stains, mouth empty and clearly visible, nothing in front of it.",
       "motion": "The girl brings the half pancake out in front of her at chest height and offers it to her brother with a shy sweet smile while talking; a split second later the boy uncrosses his arms and looks at it in surprise. Static camera.",
       "speaker": "girl",
       "line": "사실 오빠 거 남겨 놨어.",
@@ -97,12 +97,12 @@
       "sticker": "반쪽!",
       "sfx": "ding",
       "sfx_at": 2.4,
-      "food": true
+      "food": "food_kimchijeon_half.jpg"
     },
     {
       "sec": 3,
       "start": "keyframe",
-      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight. There is only one piece of pancake: on the right, the boy smiles proudly at the camera with his eyes closed and holds it in both hands at chest height, half of a thin, flat, deep red-orange Korean kimchi pancake (kimchijeon) with a rough surface of shredded kimchi, browned spots and ragged crispy edges, cut straight across the middle and as thin as a crepe. On the left, the girl holds nothing; she leans over with her mouth wide open right next to the crispy edge of the boy's piece, about to take a bite, with mischievous eyes. The boy's face is free of food, crumbs and stains, his mouth clearly visible, nothing in front of it.",
+      "scene": "The two children sit side by side at a low wooden table in a cozy traditional Korean hanok kitchen, warm window daylight. There is only one piece of pancake: on the right, the boy smiles proudly at the camera with his eyes closed and holds it in both hands at chest height, half of a thin, flat, deep red-orange Korean kimchi pancake (kimchijeon) with a rough surface of shredded kimchi, browned spots and ragged crispy edges, a semicircle with one long straight cut edge on top and one curved ragged edge below, thin and a little floppy. On the left, the girl holds nothing; she leans over with her mouth wide open right next to the crispy edge of the boy's piece, about to take a bite, with mischievous eyes. The boy's face is free of food, crumbs and stains, his mouth clearly visible, nothing in front of it.",
       "motion": "The girl sneaks a small crunchy bite from the edge of her brother's pancake; the boy opens his eyes, notices, and bursts out laughing while talking, then leans his head against hers. Gentle slow push-in that ends close on the crispy red pancake and their happy faces.",
       "speaker": "boy",
       "line": "야, 그건 내 거잖아!",
@@ -110,7 +110,7 @@
       "sticker": "또 한 입!",
       "sfx": "boing",
       "sfx_at": 2.4,
-      "food": true
+      "food": "food_kimchijeon_half.jpg"
     }
   ],
   "setting": "cozy traditional Korean hanok kitchen, warm window daylight, quick lively motion",
@@ -122,6 +122,5 @@
       5.9,
       7.0
     ]
-  ],
-  "food_ref": "food_kimchijeon.jpg"
+  ]
 }
