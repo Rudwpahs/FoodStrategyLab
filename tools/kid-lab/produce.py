@@ -151,7 +151,10 @@ def _log(rd: Path, stage: str, gpu: str, started: float, extra: dict | None = No
 def _to_img(x):
     from PIL import Image
 
-    return x if isinstance(x, Image.Image) else Image.fromarray((x * 255).clip(0, 255).astype("uint8"))
+    if isinstance(x, Image.Image):
+        return x
+    # 파일에서 읽은 장면은 0~255 정수, 모델이 준 장면은 0~1 소수
+    return Image.fromarray(x if x.dtype == "uint8" else (x * 255).clip(0, 255).astype("uint8"))
 
 
 class Judge:
@@ -276,7 +279,7 @@ class Judge:
             "hat: a hat clearly changes size or shape\n"
             "Always list mouth, face, mark, food and unsafe when present, even if small. "
             'Reply with JSON only: {"defects": [<names>], "score": <0-10>, "problems": "<short note>"}')})
-        out = {"ok": True, "defects": [], "score": 0.0, "problems": "judge unavailable"}
+        out = {"ok": True, "defects": [], "score": 0.0, "problems": "judge unavailable", "unjudged": not self.client}
         if self.client:
             try:
                 out = {**clean_verdict(self._ask(JUDGE_MODEL, content)), "looks": 1}
@@ -285,7 +288,7 @@ class Judge:
                     # 두 번째에 눈에 띄는 흠을 찾으면 그쪽을, 괜찮다고 하면 합격을 따른다
                     out = {**(again if again["ok"] or not needs_second_look(again) else out), "looks": 2}
             except Exception as e:  # noqa: BLE001 — 심사가 안 돼도 제작은 계속 (기록만)
-                out = {**out, "problems": f"judge error: {str(e)[:200]}"}
+                out = {**out, "problems": f"judge error: {str(e)[:200]}", "unjudged": True}
         with self.lock:
             self.notes.append({"label": label, **out})
         print("judge", label, json.dumps(out, ensure_ascii=False))
@@ -461,6 +464,7 @@ def _video_story(pipe, run_id: str, sid: str, takes: int, load_share: float) -> 
                 plan.judged(i, k, f.result())
             for i in todo:
                 if i not in saved and plan.made[i] and plan.final(i):
+                    plan.close(i)
                     (rd / f"beat{i}.mp4").write_bytes((rd / f"beat{i}_t{plan.best(i)}.mp4").read_bytes())
                     saved.add(i)
                     outputs.commit()
@@ -478,7 +482,7 @@ def _video_story(pipe, run_id: str, sid: str, takes: int, load_share: float) -> 
         k = plan.best(i)
         v = plan.verdicts[i][k]
         picks.append({"beat": i, "take": f"beat{i}_t{k}.mp4", "ok": v["ok"], "takes": plan.made[i], "defects": v["defects"],
-                      "fix": "" if v["ok"] else kind(v),
+                      "fix": "" if v["ok"] else kind(v), "unjudged": bool(v.get("unjudged")),
                       "mode": "D" if (rd / f"end{i}.png").exists() else "A", "problems": v["problems"]})
     (rd / "judge_videos.json").write_text(json.dumps({"notes": judge.notes, "picks": picks, "usd": judge.usd},
                                                      ensure_ascii=False))
@@ -1047,6 +1051,8 @@ def compose(run_id: str, sid: str, variant: str = "talk") -> dict:
             warn.append(f"{i + 1}번 대사가 잘 안 들림 (받아쓰기 '{heard}')")
     jv = json.loads((rd / "judge_videos.json").read_text()) if (rd / "judge_videos.json").exists() else {}
     for p in jv.get("picks", []):
+        if p.get("unjudged"):
+            warn.append(f"{p['beat'] + 1}번 장면: 자동 심사를 못 함, 눈으로 볼 것 ({p['problems']})")
         if not p["ok"]:
             tip = ", 다시 뽑기보다 장면 글이나 첫 그림을 고칠 것" if p.get("fix") == "script" else ""
             warn.append(f"{p['beat'] + 1}번 장면: 합격한 판 없음, 가장 나은 판을 씀{tip} ({p['problems']})")

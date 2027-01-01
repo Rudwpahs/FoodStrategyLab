@@ -29,6 +29,10 @@ LOG = {
                [V(4, "action", "object"), V(3, "hands", "action"), V(5, "action")]],
     "walnut-redo": [[V(6), V(5, "hat"), V(5, "camera")], [V(7), V(3, "action")], [V(7), V(3, "object", "action")]],
 }
+# 첫 심사에서는 떨어졌던 네 조각. 두 번째 눈이 하나도 못 살리는 나쁜 경우를 따로 셈한다
+FIRST_LOOK = {("walnut", 3): V(5, "action"), ("walnut-redo", 0): V(5, "action"), ("walnut-redo", 1): V(5, "action"),
+              ("walnut-redo", 2): V(3, "action")}
+WORST = {n: [[FIRST_LOOK.get((n, b), t[0]), *t[1:]] for b, t in enumerate(log)] for n, log in LOG.items()}
 TAKE_USD = {"jeon": 68 * 0.001192, "walnut": 129 * 0.001192, "walnut-redo": 70 * 0.001192}
 
 
@@ -100,11 +104,21 @@ class TakePlan(unittest.TestCase):
                 if any(v["ok"] for v in takes):
                     self.assertTrue(p.verdicts[b][p.best(b)]["ok"], f"{name} {b}")
         self.assertLessEqual(new, 27)
+        worst = sum(len(simulate(log, TAKE_USD[name])[1]) for name, log in WORST.items())
+        self.assertLessEqual(worst, 31)
+
+    def test_saved_scene_is_closed(self):
+        p = Plan([0, 1])
+        p.started(0)
+        p.judged(0, 0, V(3, "hands"))
+        p.close(0)
+        self.assertTrue(p.final(0))
+        self.assertEqual(p.next(), 1)
 
 
 if __name__ == "__main__":
     if "--replay" in sys.argv:
-        for name, log in LOG.items():
+        for name, log in [*LOG.items(), *((n, w) for n, w in WORST.items() if w != LOG[n])]:
             p, order = simulate(log, TAKE_USD[name])
             old = sum(len(t) for t in log)
             print(f"{name}: {old} → {len(order)}조각, ${old * TAKE_USD[name]:.2f} → ${len(order) * TAKE_USD[name]:.2f}",

@@ -61,8 +61,13 @@ class Plan:
         self.budget = RETAKE_USD_PER_BEAT * len(beats) * self.takes
         self.spent = 0.0  # 다시 만들기에 쓴 돈
         self.last_usd = 0.0
+        self.closed: set[int] = set()
         self.made = {b: 0 for b in beats}
         self.verdicts: dict[int, dict[int, dict]] = {b: {} for b in beats}
+
+    def close(self, b: int) -> None:
+        """고른 조각을 저장했다: 돈이 남아도 더 만들지 않는다 (저장한 것과 고른 것이 달라지지 않게)."""
+        self.closed.add(b)
 
     def started(self, b: int) -> int:
         """조각 하나를 만들기 시작한다고 적고 그 번호를 돌려준다."""
@@ -86,7 +91,7 @@ class Plan:
 
     def _retakable(self, b: int) -> bool:
         vs = self.verdicts[b]
-        if not vs or self.pending(b) or any(v["ok"] for v in vs.values()):
+        if b in self.closed or not vs or self.pending(b) or any(v["ok"] for v in vs.values()):
             return False
         return self.made[b] - 1 < MAX_RETAKES[kind(vs[self.best(b)])] * self.takes
 
